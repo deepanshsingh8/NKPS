@@ -1510,13 +1510,22 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         name: "Approve or reject several requests at once",
         steps: [
-          'On the "Pending" tab, tick the requests — or click "Select all approvable" to tick every one that can be approved as it stands, or "Select duplicates" to tick every flagged duplicate.',
-          'Click "Approve selected" or "Reject selected" and confirm.',
+          'On the "Pending" tab, set "Rows" under the list to 50 (the default) or 100 to review that many on one page, and click "Compact" above the list to see them as one row each.',
+          "Read down the page, then tick the requests to approve — or tick the box at the top of the bar (or of the table) to select every approvable request on this page.",
+          'On a long queue, "Every page" ticks every approvable request on every page, and "Select duplicates" every flagged duplicate. Ticks stay put as you move between pages.',
+          'Click "Approve selected" or "Reject selected" and confirm. The button counts how many are done.',
           "Read the summary: how many went through, and why any did not.",
         ],
         adminOnly: true,
         gotcha:
-          'Each request is checked again and applied one after another, exactly as a single approval would be — of two identical discounts the first is applied and the second is refused as a duplicate. Duplicates rejected in bulk get the "Duplicate: …" note automatically. Refunds can be ticked only by a super admin. At most 50 at a time.',
+          'Each request is checked again and applied one after another, oldest first, exactly as a single approval would be — of two identical discounts the earlier is applied and the later is refused as a duplicate. Duplicates rejected in bulk get the "Duplicate: …" note automatically. Refunds can be ticked only by a super admin. The page box selects only requests that can be approved as they stand; tick a flagged one by hand to reject it.',
+      },
+      {
+        name: "See more requests on one page",
+        steps: [
+          'Set "Rows" under the list to 10, 20, 50 or 100.',
+          'Click "Compact" above the list for one row per request, or "Detailed" for the full cards. The layout is remembered on this browser.',
+        ],
       },
       {
         name: "Clear a discount request that can't be approved",
