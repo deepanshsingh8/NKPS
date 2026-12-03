@@ -920,7 +920,7 @@ export function TableFilterSummary({
 // incomplete arrears report.
 // ---------------------------------------------------------------------------
 
-export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
+export const PAGE_SIZE_OPTIONS = [10, 20, 40, 50, 100] as const;
 export type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
 
 export interface TablePagination<T> {

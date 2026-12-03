@@ -249,7 +249,7 @@ export default function FeeChangeRequestsPage() {
   };
 
   // 50 a page by default — the size the fee office asked to review at once.
-  // The bar under the list offers 10, 20, 50 and 100. A new tab starts on
+  // The bar under the list offers 10, 20, 40, 50 and 100. A new tab starts on
   // page 1.
   const pagination = useTablePagination(requests, {
     defaultPageSize: 50,
