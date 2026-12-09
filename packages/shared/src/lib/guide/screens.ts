@@ -1505,7 +1505,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         ],
         adminOnly: true,
         gotcha:
-          'An amber "Row drifted since this request was filed" banner means the payment changed after the request — approving overwrites the live values. Approving a delete request deletes the payment row. A field shown as "Unknown record" means the student or fee head it pointed at has since been deleted; do not approve it blind.',
+          'An amber "Row drifted since this request was filed" banner, shown on pending requests only, means the payment changed after the request — approving overwrites the live values. Approving a delete request deletes the payment row. A field shown as "Unknown record" means the student or fee head it pointed at has since been deleted; do not approve it blind.',
       },
       {
         name: "Approve or reject several requests at once",

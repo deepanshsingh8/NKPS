@@ -869,8 +869,12 @@ export default function FeeChangeRequestsPage() {
   // Restricted to the columns the reviewer can actually see: `updated_at`
   // moves on every write, so counting it reported drift on rows where
   // nothing meaningful had changed.
+  // Pending requests only: once a request is approved the live row carries
+  // the proposed values, so comparing it with the filing-time snapshot
+  // reported the approval itself as drift.
   const driftKeys = useMemo(() => {
     if (!detail || !detail.live_row) return [] as string[];
+    if (detail.request.status !== "pending") return [] as string[];
     const snap = (detail.request.current_snapshot ?? {}) as Record<string, unknown>;
     const live = detail.live_row;
     const keys = visibleFields(
