@@ -414,6 +414,7 @@ export async function GET() {
         stopFees,
         transportPeriods: periodsByEnrollment.get(e.id) ?? null,
         sessionMonthList: monthList,
+        admissionDate: student?.admission_date,
       });
       const receipts = paymentsByStudent.get(e.student_id) ?? [];
       entries.push({

@@ -1243,12 +1243,15 @@ async function loadBusMonths(
     bus_stop_id: string | null;
     transport_direction: TransportDirection | null;
     transport_fee_override: number | string | null;
+    students: { admission_date: string | null } | { admission_date: string | null }[] | null;
   };
   const [enrollments, periods, session] = await Promise.all([
     fetchAllRows<Enrollment>((from, to) =>
       admin
         .from("student_enrollments")
-        .select("id, student_id, has_transport, bus_stop_id, transport_direction, transport_fee_override")
+        .select(
+          "id, student_id, has_transport, bus_stop_id, transport_direction, transport_fee_override, students(admission_date)"
+        )
         .eq("academic_year_id", academicYearId)
         .order("id", { ascending: true })
         .range(from, to)
@@ -1271,6 +1274,9 @@ async function loadBusMonths(
       stopFees: session.stopFees,
       transportPeriods: periods.get(e.id) ?? [],
       sessionMonthList,
+      // A bus receipt is placed only on months the student is charged for.
+      admissionDate:
+        (Array.isArray(e.students) ? e.students[0] : e.students)?.admission_date ?? null,
     });
     if (!line?.month_fees) continue;
     const months = line.month_fees

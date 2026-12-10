@@ -221,6 +221,7 @@ export default function StudentFeesPage() {
             year?.start_date && year?.end_date
               ? sessionMonths(year.start_date, year.end_date)
               : [],
+          admissionDate: (studentRow?.admission_date as string | null) ?? null,
         });
         setFeeLines(resolved);
       }

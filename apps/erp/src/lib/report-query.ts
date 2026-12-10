@@ -496,6 +496,7 @@ export async function runStudentReport(
         ],
         transportPeriods: periodsByEnrollment.get(e.id as string) ?? null,
         sessionMonthList: monthList,
+        admissionDate: (student.admission_date as string | null) ?? null,
       });
 
       // Leavers stop being billed on their leaving date. A report run over

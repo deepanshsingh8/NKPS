@@ -241,6 +241,7 @@ export async function getStudentDuesPosition(
       transportPeriods: periods,
       sessionMonthList:
         year?.start_date && year?.end_date ? sessionMonths(year.start_date, year.end_date) : [],
+      admissionDate: (studentRow?.admission_date as string | null) ?? null,
     });
   }
 

@@ -4,6 +4,7 @@ import {
   sessionMonthOf,
   sessionMonths,
   transportMonthFees,
+  transportStartMonth,
 } from "./fees";
 import { loadSessionStopFees, loadTransportPeriods } from "./transport-history";
 
@@ -96,8 +97,9 @@ export async function resolveBusPricing(
     return { ok: false, error: "Student has no enrollment this session", status: 400 };
   }
   const academicYearId = enrollment.academic_year_id as string;
-  const [{ data: year }, periods, session] = await Promise.all([
+  const [{ data: year }, { data: student }, periods, session] = await Promise.all([
     admin.from("academic_years").select("start_date, end_date").eq("id", academicYearId).maybeSingle(),
+    admin.from("students").select("admission_date").eq("id", student_id).maybeSingle(),
     loadTransportPeriods(admin, { enrollmentIds: [enrollment.id as string] }),
     loadSessionStopFees(admin, academicYearId),
   ]);
@@ -107,10 +109,16 @@ export async function resolveBusPricing(
   const sessionMonthList =
     year?.start_date && year?.end_date ? sessionMonths(String(year.start_date), String(year.end_date)) : [];
 
+  // A student admitted during the session is not charged the bus for the
+  // months before they joined, so those months cannot be paid for either.
+  const admissionDate = (student?.admission_date as string | null) ?? null;
+  const startMonth = transportStartMonth(admissionDate, sessionMonthList);
+
   const monthFees = transportMonthFees({
     periods: periods.get(enrollment.id as string) ?? [],
     sessionMonthList,
     stopFees: session.stopFees,
+    admissionDate,
   });
   if (monthFees) {
     return {
@@ -143,7 +151,9 @@ export async function resolveBusPricing(
     // Nothing for a month the bus does not run (June) — the same rule the
     // month-by-month pricing above applies.
     monthFee: (m) =>
-      isTransportBillableMonth(m) && (sessionMonthList.length === 0 || sessionMonthList.includes(m))
+      isTransportBillableMonth(m) &&
+      (sessionMonthList.length === 0 || sessionMonthList.includes(m)) &&
+      !(startMonth && m < startMonth)
         ? { amount, bus_stop_id: stopId }
         : null,
   };
