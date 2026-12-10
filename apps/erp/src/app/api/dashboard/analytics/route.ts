@@ -154,7 +154,7 @@ export async function GET() {
             admin
               .from("fee_payments")
               .select(
-                "student_id, fee_structure_id, amount_paid, refund_amount, waiver_amount, status"
+                "student_id, fee_structure_id, bus_stop_id, amount_paid, refund_amount, waiver_amount, status"
               )
               .eq("academic_year_id", currentYearId)
               .in("status", ["paid", "partial", "refunded"])

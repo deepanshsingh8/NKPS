@@ -93,6 +93,7 @@ import {
   type TransportMonthStatus,
   type BillableEnrollment,
   type DuesBreakdown,
+  type HeadPosition,
   type StopFeeLookup,
 } from "@/lib/fees";
 import { FEE_HEADS } from "@nkps/shared/types";
@@ -225,6 +226,12 @@ interface DuesRow {
   // Instalment-wise (computeInstalmentLedger): what is owed on each quarter's
   // instalments today, and over the whole session; the bus fee apart. Their
   // sum, less `credit`, is `dues` (plus late fee) to the paisa.
+  // The school fee and the bus fee, each on its own (computeDuesBreakdown).
+  // `school.due + transport.due + late_fee` is `dues`, always.
+  school: HeadPosition;
+  transport: HeadPosition;
+  // Still owed for the whole session, both heads, late fee included.
+  total_outstanding: number;
   quarters_due: Record<Quarter, number>;
   quarters_session: Record<Quarter, number>;
   transport_due: number;
@@ -239,34 +246,6 @@ interface DuesRow {
   // an operator looking at a frozen figure should be able to see the date it
   // froze on without opening the student.
   billing_cutoff: string | null;
-}
-
-/** Money actually received: `paid` counts discounts too, this does not. */
-function cashPaid(r: DuesRow): number {
-  return Math.max(0, Math.round((r.paid - r.discount) * 100) / 100);
-}
-
-/**
- * The bus fee's share of Due Till Date. Never more than what is owed today:
- * Due Till Date nets money paid ahead on tuition against everything billed,
- * so a student with a full-year tuition discount and an unpaid bus fee can
- * owe less in all than the bus months alone come to. Showing the bus figure
- * uncapped would put a "Transport Due" beside a smaller "Due Till Date",
- * which is the kind of column that does not add up. The Quarter-wise tab
- * shows the uncapped figure, with Paid Ahead beside it to explain the gap.
- */
-function transportDue(r: DuesRow): number {
-  return Math.max(0, Math.min(r.transport_due, r.dues - r.late_fee));
-}
-
-/**
- * What is still owed for the whole session: the annual fee less everything
- * settled (money and discounts), plus any late fee. Later instalments count
- * here, which is the difference from Due Till Date. The Quarter-wise tab's
- * "Whole session" total is the same figure.
- */
-function totalDue(r: DuesRow): number {
-  return Math.round((Math.max(0, r.expected - r.paid) + r.late_fee) * 100) / 100;
 }
 
 export type FeesSection = "academic" | "payments" | "dues";
@@ -482,6 +461,21 @@ function StudentDuesSummary({
 }
 
 /**
+ * A column heading with the fee head it belongs to written small above it:
+ * "SCHOOL FEE / Paid". Stands in for a spanning group row.
+ */
+function GroupedLabel({ group, label }: { group: string; label: string }) {
+  return (
+    <span className="inline-flex flex-col items-end leading-tight">
+      <span className="text-[10px] font-medium normal-case tracking-normal text-gray-400 dark:text-gray-500">
+        {group}
+      </span>
+      <span>{label}</span>
+    </span>
+  );
+}
+
+/**
  * One side of the dues register — either the students who owe, or the ones who
  * are clear. Rendered as its own component so each list owns its column
  * sort/filter state: sorting the Dues tab must not reorder the No-Dues tab.
@@ -516,7 +510,13 @@ function DuesTable({
   exportName: string;
   exportTitle: string;
 }) {
-  const extraCols = onRemind ? 1 : 0;
+  // Summary shows the answer; Full breakup shows the working. The register
+  // had grown to a dozen money columns side by side, and the fee office could
+  // no longer tell which one to read. Both views are the same columns and the
+  // same rows, so sort, filters and the export carry across the switch.
+  const [view, setView] = useState<"summary" | "full">("summary");
+  const full = view === "full";
+  const money = (n: number) => (n > 0 ? inr(n) : null);
   const columns = useMemo<TableColumns<DuesRow>>(
     () => ({
       admission_no: {
@@ -536,7 +536,7 @@ function DuesTable({
         filter: "text",
       },
       transport: {
-        label: "Transport",
+        label: "On Bus",
         value: (r) => (r.has_transport ? "Yes" : "No"),
       },
       // A leaver's money columns are frozen on this date. Without it a
@@ -552,56 +552,70 @@ function DuesTable({
             },
           }
         : {}),
-      // `sortValue` already holds the raw rupee amount for each of these, so
-      // `exportFormat` is all it takes for the exported column to be a number
-      // Excel can total — rather than the "₹1,23,456" text it shows on screen.
-      expected: {
-        label: "Annual Fee",
-        value: (r) => inr(r.expected),
-        sortValue: (r) => r.expected,
-        exportFormat: "currency",
-      },
-      // The column names below were the fee office's main complaint: "Due
-      // Till Date" read as what is owed, when it is what should have been
-      // paid by now, and "Dues" did not say till when. Each name now says
-      // what the figure is: charged so far, received, forgiven, owed today,
-      // owed for the whole session.
-      billed_to_date: {
-        label: "Fees To Be Paid Till Date",
-        value: (r) => inr(r.billed_to_date),
-        sortValue: (r) => r.billed_to_date,
+      // Every money column carries its fee head in its name, because the
+      // export and the filter chips show the name with no group above it.
+      // `sortValue` holds the raw rupee amount, so `exportFormat` is all it
+      // takes for the exported column to be a number Excel can total.
+      //
+      // Each head reads as a sum, left to right:
+      //   To Be Paid − Paid − Discount = Due
+      // and the two Dues plus the late fee are Due Till Date.
+      school_billed: {
+        label: "School Fee To Be Paid Till Date",
+        value: (r) => inr(r.school.billedToDate),
+        sortValue: (r) => r.school.billedToDate,
         exportFormat: "currency",
       },
       // Money received only. A discount settles a due with no money arriving,
-      // so it has its own column: a full waiver used to read "Paid ₹35,000"
-      // against a family that had paid nothing.
-      paid: {
-        label: "Paid",
-        value: (r) => inr(cashPaid(r)),
-        sortValue: (r) => cashPaid(r),
+      // so it has its own column.
+      school_paid: {
+        label: "School Fee Paid",
+        value: (r) => inr(r.school.paid),
+        sortValue: (r) => r.school.paid,
         exportFormat: "currency",
       },
-      discount: {
-        label: "Discount",
-        value: (r) => (r.discount > 0 ? inr(r.discount) : null),
-        sortValue: (r) => r.discount,
+      school_discount: {
+        label: "School Fee Discount",
+        value: (r) => money(r.school.discount),
+        sortValue: (r) => r.school.discount,
         emptyLabel: "None",
+        exportFormat: "currency",
+      },
+      school_due: {
+        label: "School Fee Due",
+        value: (r) => money(r.school.due),
+        sortValue: (r) => r.school.due,
+        emptyLabel: "Nil",
+        exportFormat: "currency",
+      },
+      transport_billed: {
+        label: "Transport To Be Paid Till Date",
+        value: (r) => money(r.transport.billedToDate),
+        sortValue: (r) => r.transport.billedToDate,
+        emptyLabel: "Nil",
+        exportFormat: "currency",
+      },
+      // A bus discount is rare enough not to earn a column; it is counted
+      // here so the head still adds up.
+      transport_paid: {
+        label: "Transport Paid",
+        value: (r) => money(r.transport.paid + r.transport.discount),
+        sortValue: (r) => r.transport.paid + r.transport.discount,
+        emptyLabel: "Nil",
+        exportFormat: "currency",
+      },
+      transport_due: {
+        label: "Transport Due",
+        value: (r) => money(r.transport.due),
+        sortValue: (r) => r.transport.due,
+        emptyLabel: "Nil",
         exportFormat: "currency",
       },
       late_fee: {
         label: "Late Fee",
-        value: (r) => (r.late_fee > 0 ? inr(r.late_fee) : null),
+        value: (r) => money(r.late_fee),
         sortValue: (r) => r.late_fee,
         emptyLabel: "None",
-        exportFormat: "currency",
-      },
-      // The bus fee's share of Due Till Date, so the office can see at a
-      // glance whether a student owes tuition or only the bus.
-      transport_due: {
-        label: "Transport Due",
-        value: (r) => (transportDue(r) > 0 ? inr(transportDue(r)) : null),
-        sortValue: (r) => transportDue(r),
-        emptyLabel: "Nil",
         exportFormat: "currency",
       },
       dues: {
@@ -610,10 +624,16 @@ function DuesTable({
         sortValue: (r) => r.dues,
         exportFormat: "currency",
       },
+      expected: {
+        label: "Annual Fee",
+        value: (r) => inr(r.expected),
+        sortValue: (r) => r.expected,
+        exportFormat: "currency",
+      },
       total_due: {
-        label: "Total Due",
-        value: (r) => (totalDue(r) > 0 ? inr(totalDue(r)) : "Nil"),
-        sortValue: (r) => totalDue(r),
+        label: "Total Due (Whole Session)",
+        value: (r) => (r.total_outstanding > 0 ? inr(r.total_outstanding) : "Nil"),
+        sortValue: (r) => r.total_outstanding,
         exportFormat: "currency",
       },
       // Replaces the three separate "export all / with dues / cleared"
@@ -647,9 +667,46 @@ function DuesTable({
     );
   }
 
+  const colCount =
+    4 + (showClass ? 1 : 0) + (full ? 11 : 5) + 1 + (onRemind ? 1 : 0);
+  // A column that opens a fee head gets a heavier left rule, so the heads
+  // read as blocks without a second header row (which the column-resize
+  // handles cannot share a table with).
+  const headStart = "border-l-2 border-l-gray-300 dark:border-l-gray-600";
+  const dash = <span className="text-gray-300 dark:text-gray-600">—</span>;
+  const amount = (n: number) => (n > 0 ? inr(n) : dash);
+  const due = (n: number) =>
+    n > 0 ? (
+      <span className="font-medium text-red-600 dark:text-red-400">{inr(n)}</span>
+    ) : (
+      <span className="text-green-600 dark:text-green-400">Nil</span>
+    );
+
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div
+          className="inline-flex rounded-lg border p-0.5"
+          role="group"
+          aria-label="How much of the register to show"
+        >
+          {(
+            [
+              ["summary", "Summary"],
+              ["full", "Full breakup"],
+            ] as const
+          ).map(([value, label]) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={view === value ? "default" : "ghost"}
+              onClick={() => setView(value)}
+              aria-pressed={view === value}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
         <TableFilterSummary
           ctl={table}
           total={rows.length}
@@ -662,8 +719,17 @@ function DuesTable({
           title={exportTitle}
           featureKey="fees"
         />
+        <p className="basis-full text-xs text-gray-500 dark:text-gray-400">
+          {full
+            ? "For each fee: To Be Paid − Paid − Discount = Due. "
+            : ""}
+          Due Till Date = School Fee Due + Transport Due + Late Fee. The school
+          fee and the bus fee are counted separately, so tuition paid ahead
+          does not cover an unpaid bus fee.
+        </p>
       </div>
-      <Table>
+      {/* Separate widths per view: the two layouts have different columns. */}
+      <Table stickyHeader tableId={`fees-dues:${view}`}>
         <TableHeader>
           <TableRow>
             <SortFilterHead ctl={table} col="admission_no" />
@@ -671,14 +737,55 @@ function DuesTable({
             {showClass && <SortFilterHead ctl={table} col="class_label" />}
             <SortFilterHead ctl={table} col="father_name" />
             <SortFilterHead ctl={table} col="transport" />
-            <SortFilterHead ctl={table} col="expected" align="right" />
-            <SortFilterHead ctl={table} col="billed_to_date" align="right" />
-            <SortFilterHead ctl={table} col="paid" align="right" />
-            <SortFilterHead ctl={table} col="discount" align="right" />
-            <SortFilterHead ctl={table} col="late_fee" align="right" />
-            <SortFilterHead ctl={table} col="transport_due" align="right" />
+            {full && (
+              <>
+                <SortFilterHead ctl={table} col="school_billed" align="right" className={headStart}>
+                  <GroupedLabel group="School Fee" label="To Be Paid" />
+                </SortFilterHead>
+                <SortFilterHead ctl={table} col="school_paid" align="right">
+                  <GroupedLabel group="School Fee" label="Paid" />
+                </SortFilterHead>
+                <SortFilterHead ctl={table} col="school_discount" align="right">
+                  <GroupedLabel group="School Fee" label="Discount" />
+                </SortFilterHead>
+              </>
+            )}
+            <SortFilterHead
+              ctl={table}
+              col="school_due"
+              align="right"
+              className={full ? undefined : headStart}
+            >
+              <GroupedLabel group="School Fee" label="Due" />
+            </SortFilterHead>
+            {full && (
+              <>
+                <SortFilterHead ctl={table} col="transport_billed" align="right" className={headStart}>
+                  <GroupedLabel group="Transport" label="To Be Paid" />
+                </SortFilterHead>
+                <SortFilterHead ctl={table} col="transport_paid" align="right">
+                  <GroupedLabel group="Transport" label="Paid" />
+                </SortFilterHead>
+              </>
+            )}
+            <SortFilterHead ctl={table} col="transport_due" align="right">
+              <GroupedLabel group="Transport" label="Due" />
+            </SortFilterHead>
+            <SortFilterHead ctl={table} col="late_fee" align="right" className={headStart} />
             <SortFilterHead ctl={table} col="dues" align="right" />
-            <SortFilterHead ctl={table} col="total_due" align="right" />
+            {full && (
+              <SortFilterHead ctl={table} col="expected" align="right" className={headStart}>
+                <GroupedLabel group="Whole Session" label="Annual Fee" />
+              </SortFilterHead>
+            )}
+            <SortFilterHead
+              ctl={table}
+              col="total_due"
+              align="right"
+              className={full ? undefined : headStart}
+            >
+              <GroupedLabel group="Whole Session" label="Total Due" />
+            </SortFilterHead>
             <SortFilterHead ctl={table} col="dues_bucket" />
             {onRemind && <TableHead className="text-right">Remind</TableHead>}
           </TableRow>
@@ -687,7 +794,7 @@ function DuesTable({
           {pagination.total === 0 && (
             <TableRow>
               <TableCell
-                colSpan={(showClass ? 14 : 13) + extraCols}
+                colSpan={colCount}
                 className="py-10 text-center text-gray-500 dark:text-gray-400"
               >
                 No students match the column filters.
@@ -713,11 +820,11 @@ function DuesTable({
                     title={
                       r.billing_cutoff
                         ? `Billing stopped on ${r.billing_cutoff}. Nothing due after this date is charged.`
-                        : "No leaving date on record, so this student is still being billed to today. Set one on People \u2192 Students."
+                        : "No leaving date on record, so this student is still being billed to today. Set one on People → Students."
                     }
                   >
                     {r.enrollment_status === "terminated" ? "Terminated" : "Left"}
-                    {r.billing_cutoff ? ` \u00b7 ${r.billing_cutoff}` : ""}
+                    {r.billing_cutoff ? ` · ${r.billing_cutoff}` : ""}
                   </Badge>
                 )}
               </TableCell>
@@ -735,34 +842,58 @@ function DuesTable({
                     Yes
                   </Badge>
                 ) : (
-                  <span className="text-xs text-gray-400">—</span>
+                  <span className="text-xs text-gray-400">No</span>
                 )}
               </TableCell>
-              <TableCell className="text-right text-gray-500 dark:text-gray-400">
-                {inr(r.expected)}
+              {full && (
+                <>
+                  <TableCell className={cn("text-right", headStart)}>
+                    {inr(r.school.billedToDate)}
+                  </TableCell>
+                  <TableCell className="text-right">{inr(r.school.paid)}</TableCell>
+                  <TableCell className="text-right text-gray-600 dark:text-gray-300">
+                    {amount(r.school.discount)}
+                  </TableCell>
+                </>
+              )}
+              <TableCell className={cn("text-right", !full && headStart)}>
+                {due(r.school.due)}
               </TableCell>
+              {/* A student never on the bus this session has no bus figures
+                  at all: a dash, not a "Nil" that reads as paid up. */}
+              {full && (
+                <>
+                  <TableCell className={cn("text-right", headStart)}>
+                    {amount(r.transport.billedToDate)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {amount(r.transport.paid + r.transport.discount)}
+                  </TableCell>
+                </>
+              )}
               <TableCell className="text-right">
-                {inr(r.billed_to_date)}
+                {r.transport.expected > 0 || r.transport.paid > 0
+                  ? due(r.transport.due)
+                  : dash}
               </TableCell>
-              <TableCell className="text-right">{inr(cashPaid(r))}</TableCell>
-              <TableCell className="text-right text-gray-600 dark:text-gray-300">
-                {r.discount > 0 ? inr(r.discount) : "—"}
+              <TableCell className={cn("text-right text-amber-700 dark:text-amber-400", headStart)}>
+                {amount(r.late_fee)}
               </TableCell>
-              <TableCell className="text-right text-amber-700 dark:text-amber-400">
-                {r.late_fee > 0 ? inr(r.late_fee) : "—"}
+              <TableCell className="text-right text-base font-semibold">
+                {due(r.dues)}
               </TableCell>
-              <TableCell className="text-right text-gray-600 dark:text-gray-300">
-                {transportDue(r) > 0 ? inr(transportDue(r)) : "—"}
-              </TableCell>
-              <TableCell className="text-right font-medium">
-                {r.dues > 0 ? (
-                  <span className="text-red-600 dark:text-red-400">{inr(r.dues)}</span>
-                ) : (
-                  <span className="text-green-600 dark:text-green-400">Nil</span>
+              {full && (
+                <TableCell className={cn("text-right text-gray-500 dark:text-gray-400", headStart)}>
+                  {inr(r.expected)}
+                </TableCell>
+              )}
+              <TableCell
+                className={cn(
+                  "text-right text-gray-600 dark:text-gray-300",
+                  !full && headStart
                 )}
-              </TableCell>
-              <TableCell className="text-right text-gray-600 dark:text-gray-300">
-                {totalDue(r) > 0 ? inr(totalDue(r)) : "Nil"}
+              >
+                {r.total_outstanding > 0 ? inr(r.total_outstanding) : "Nil"}
               </TableCell>
               <TableCell>
                 <span
@@ -853,7 +984,7 @@ function QuarterTable({
         const bus = basis === "due" ? r.transport_due : r.transport_session;
         const gross = q[1] + q[2] + q[3] + q[4] + bus;
         const owed =
-          basis === "due" ? r.dues - r.late_fee : Math.max(0, r.expected - r.paid);
+          basis === "due" ? r.dues - r.late_fee : r.total_outstanding - r.late_fee;
         return {
           ...r,
           q,
@@ -923,7 +1054,7 @@ function QuarterTable({
           featureKey="fees"
         />
       </div>
-      <Table>
+      <Table stickyHeader>
         <TableHeader>
           <TableRow>
             <SortFilterHead ctl={table} col="admission_no" />
@@ -2344,6 +2475,9 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
           late_fee: breakdown.lateFee,
           dues: breakdown.dues,
           discount: ledger.discount,
+          school: breakdown.school,
+          transport: breakdown.transport,
+          total_outstanding: breakdown.totalOutstanding,
           quarters_due: ledger.dueByQuarter.academic,
           quarters_session: ledger.outstandingByQuarter.academic,
           transport_due: sum(ledger.dueByQuarter.transport),
@@ -4401,7 +4535,7 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                           quarterOwingOnly
                             ? filteredDuesRows.filter((r) =>
                                 quarterBasis === "session"
-                                  ? r.expected - r.paid > 0.005 || r.late_fee > 0
+                                  ? r.total_outstanding > 0.005
                                   : r.dues > 0
                               )
                             : filteredDuesRows

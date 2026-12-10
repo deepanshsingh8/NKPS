@@ -252,7 +252,7 @@ export async function getStudentDuesPosition(
   let paymentsQuery = admin
     .from("fee_payments")
     .select(
-      "fee_structure_id, amount_paid, waiver_amount, refund_amount, status"
+      "fee_structure_id, bus_stop_id, amount_paid, waiver_amount, refund_amount, status"
     )
     .eq("student_id", studentId);
   if (academicYearId) {
