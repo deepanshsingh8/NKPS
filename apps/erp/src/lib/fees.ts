@@ -911,6 +911,12 @@ export function effectiveBillingDate(
 // amount_paid 0 by schema and carry their value in waiver_amount.
 export type DuesPaymentRow = {
   fee_structure_id: string | null;
+  /**
+   * Set on a bus fee receipt. It is what tells the bus fee's money from the
+   * school fee's, so every read that feeds the dues maths must select it: a
+   * bus receipt read without it counts toward the school fee instead.
+   */
+  bus_stop_id?: string | null;
   amount_paid: number | string;
   waiver_amount?: number | string | null;
   refund_amount?: number | string | null;
@@ -924,6 +930,31 @@ export function settledAmount(p: DuesPaymentRow): number {
     Math.max(0, Number(p.amount_paid) - Number(p.refund_amount ?? 0)) +
     Number(p.waiver_amount ?? 0)
   );
+}
+
+/** Whether a receipt is for the bus fee rather than the school fee. */
+export function isTransportPayment(p: { bus_stop_id?: string | null }): boolean {
+  return Boolean(p.bus_stop_id);
+}
+
+/**
+ * One fee head's position — the school fee (every schedule line) or the bus
+ * fee. Each row of figures reads as a sum on its own:
+ * `billedToDate − paid − discount = due`, floored at 0.
+ */
+export interface HeadPosition {
+  /** Whole-session amount (to the leaving date, for a leaver). */
+  expected: number;
+  /** What has fallen due so far. */
+  billedToDate: number;
+  /** Money received, net of refunds. Discounts are not in it. */
+  paid: number;
+  /** Discounts (waivers) recorded against this head. */
+  discount: number;
+  /** Owed today on this head. */
+  due: number;
+  /** Still owed for the whole session, later instalments included. */
+  outstanding: number;
 }
 
 export interface DuesBreakdown {
@@ -940,8 +971,17 @@ export interface DuesBreakdown {
   paid: number;
   /** Surcharge on overdue, individually-unsettled lines. Zero once cleared. */
   lateFee: number;
-  /** What is owed today: `billedToDate - paid`, floored at 0, plus lateFee. */
+  /**
+   * What is owed today: the school fee's due plus the bus fee's due, plus
+   * lateFee. The two heads are settled separately — see computeDuesBreakdown.
+   */
   dues: number;
+  /** The school fee on its own: every schedule line. */
+  school: HeadPosition;
+  /** The bus fee on its own. All zero for a student not on the bus. */
+  transport: HeadPosition;
+  /** Still owed for the whole session, both heads, plus lateFee. */
+  totalOutstanding: number;
 }
 
 /**
@@ -992,13 +1032,44 @@ export function computeDuesBreakdown(opts: {
   // the rest of the session — so their "expected" is that same figure rather
   // than the annualised total, and the register stops reporting a year's fees
   // against a child who attended one quarter of it.
-  const expected = billingCutoff
-    ? lines.reduce((sum, l) => sum + amountBilledToDate(l, asOf, yearStartDate), 0)
-    : lines.reduce((sum, l) => sum + annualizedAmount(l), 0);
-  const billedToDate = lines.reduce(
-    (sum, l) => sum + amountBilledToDate(l, asOf, yearStartDate),
-    0
-  );
+  //
+  // The school fee and the bus fee are priced and settled apart. A receipt
+  // says which it is for, and the office collects them as two fees: tuition
+  // paid ahead does not pay for the bus. Netting them in one pot let a
+  // full-year tuition discount hide eight unpaid bus months, and left the
+  // register with a "Transport Due" larger than the "Due Till Date" beside
+  // it. Within a head, money paid ahead still counts — a family that clears
+  // the year's tuition in April owes no tuition.
+  const position = (transport: boolean): HeadPosition => {
+    const own = lines.filter((l) => (l.kind === "transport_stop") === transport);
+    const billedToDate = own.reduce(
+      (sum, l) => sum + amountBilledToDate(l, asOf, yearStartDate),
+      0
+    );
+    const expected = billingCutoff
+      ? billedToDate
+      : own.reduce((sum, l) => sum + annualizedAmount(l), 0);
+    let cash = 0;
+    let discount = 0;
+    for (const p of payments) {
+      if (isTransportPayment(p) !== transport) continue;
+      cash += Math.max(0, Number(p.amount_paid) - Number(p.refund_amount ?? 0));
+      discount += Number(p.waiver_amount ?? 0);
+    }
+    const settled = cash + discount;
+    return {
+      expected,
+      billedToDate,
+      paid: cash,
+      discount,
+      due: Math.max(0, billedToDate - settled),
+      outstanding: Math.max(0, expected - settled),
+    };
+  };
+  const school = position(false);
+  const transport = position(true);
+  const expected = school.expected + transport.expected;
+  const billedToDate = school.billedToDate + transport.billedToDate;
   const paid = payments.reduce((sum, p) => sum + settledAmount(p), 0);
 
   // Net settled per fee structure, so the late-fee pass can ask "is THIS line
@@ -1032,16 +1103,19 @@ export function computeDuesBreakdown(opts: {
 
   // Money paid ahead against a future instalment still counts as settled, so a
   // family that clears the year in April shows Nil rather than a phantom
-  // credit. The surcharge stops as soon as everything billed is covered.
-  const baseDues = Math.max(0, billedToDate - paid);
-  const effectiveLateFee = baseDues > 0 ? lateFee : 0;
+  // credit. The surcharge is a school-fee one (bus lines carry no late-fee
+  // rule), so it stops as soon as the school fee billed so far is covered.
+  const effectiveLateFee = school.due > 0 ? lateFee : 0;
 
   return {
     expected,
     billedToDate,
     paid,
     lateFee: effectiveLateFee,
-    dues: baseDues + effectiveLateFee,
+    dues: school.due + transport.due + effectiveLateFee,
+    school,
+    transport,
+    totalOutstanding: school.outstanding + transport.outstanding + effectiveLateFee,
   };
 }
 
@@ -1058,11 +1132,13 @@ export function computeDuesBreakdown(opts: {
 // per quarter of bus months), and is built so that its total is the
 // headline's total to the paisa:
 //
-//   dues = max(0, Σ dueNow − credit) + lateFee
+//   dues = Σ dueNow − credit + lateFee
 //
-// where `credit` is money settled beyond what its own row has billed (paid
-// ahead) plus money that fits no row at all (a removed instalment, a bus
-// payment with no readable month).
+// where `credit` is the part of the money paid ahead (settled beyond what its
+// own row has billed) or fitting no row at all (a removed instalment, a bus
+// payment with no readable month) that covers another row OF THE SAME HEAD.
+// The school fee and the bus fee are settled apart, as in
+// computeDuesBreakdown: tuition paid ahead is never credit against the bus.
 
 export type Quarter = 1 | 2 | 3 | 4;
 
@@ -1119,7 +1195,10 @@ export interface InstalmentLedger {
   outstandingByQuarter: { academic: Record<Quarter, number>; transport: Record<Quarter, number> };
   /** Σ dueNow over every row. */
   dueNowGross: number;
-  /** Paid ahead plus unallocated — what nets the gross figure down to the headline. */
+  /**
+   * What nets the gross figure down to the headline: money paid ahead or
+   * unallocated that covers a due row of the same head.
+   */
   credit: number;
   /** Discounts recorded for the session, on any row or none. */
   discount: number;
@@ -1288,10 +1367,10 @@ export function computeInstalmentLedger(opts: {
 
   let unallocated = 0;
   let discount = 0;
-  let totalSettled = 0;
+  const settledByHead = { academic: 0, transport: 0 };
   payments.forEach((p, i) => {
     const settled = cash(p) + waived(p);
-    totalSettled += settled;
+    settledByHead[isTransportPayment(p) ? "transport" : "academic"] += settled;
     discount += waived(p);
     if (!used.has(i)) unallocated += settled;
   });
@@ -1299,8 +1378,7 @@ export function computeInstalmentLedger(opts: {
   const dueByQuarter = { academic: zeroQuarters(), transport: zeroQuarters() };
   const outstandingByQuarter = { academic: zeroQuarters(), transport: zeroQuarters() };
   let dueNowGross = 0;
-  let advance = 0;
-  let billedTotal = 0;
+  const billedByHead = { academic: 0, transport: 0 };
   let lateFeeSum = 0;
   for (const row of rows) {
     const bucket = row.kind === "transport" ? "transport" : "academic";
@@ -1308,13 +1386,14 @@ export function computeInstalmentLedger(opts: {
     dueByQuarter[bucket][q] = r2(dueByQuarter[bucket][q] + row.dueNow);
     outstandingByQuarter[bucket][q] = r2(outstandingByQuarter[bucket][q] + row.outstanding);
     dueNowGross += row.dueNow;
-    advance += row.advance;
-    billedTotal += row.billed;
+    billedByHead[bucket] += row.billed;
     lateFeeSum += row.lateFee;
   }
-  // The headline, from the same aggregates computeDuesBreakdown uses.
-  const baseDues = Math.max(0, billedTotal - totalSettled);
-  const lateFee = baseDues > 0 ? lateFeeSum : 0;
+  // The headline, from the same per-head aggregates computeDuesBreakdown uses.
+  const academicDue = Math.max(0, billedByHead.academic - settledByHead.academic);
+  const transportDue = Math.max(0, billedByHead.transport - settledByHead.transport);
+  const baseDues = academicDue + transportDue;
+  const lateFee = academicDue > 0 ? lateFeeSum : 0;
 
   return {
     rows,
@@ -1322,7 +1401,7 @@ export function computeInstalmentLedger(opts: {
     dueByQuarter,
     outstandingByQuarter,
     dueNowGross: r2(dueNowGross),
-    credit: r2(advance + unallocated),
+    credit: r2(Math.max(0, dueNowGross - baseDues)),
     discount: r2(discount),
     lateFee: r2(lateFee),
     dues: r2(baseDues + lateFee),
@@ -1409,9 +1488,14 @@ export function summariseFeeCollection(
     dueToDate += breakdown.billedToDate;
     dues += breakdown.dues;
     lateFee += breakdown.lateFee;
-    settled += Math.min(breakdown.paid, breakdown.billedToDate);
-    settledOfYear += Math.min(breakdown.paid, breakdown.expected);
-    advance += Math.max(0, breakdown.paid - breakdown.billedToDate);
+    // Settled is what has been billed less what is still owed on it, head by
+    // head — tuition paid ahead is an advance, not a settlement of the bus.
+    const settledToDate =
+      breakdown.billedToDate - (breakdown.dues - breakdown.lateFee);
+    settled += settledToDate;
+    settledOfYear +=
+      breakdown.expected - (breakdown.totalOutstanding - breakdown.lateFee);
+    advance += Math.max(0, breakdown.paid - settledToDate);
     // breakdown.paid is cash + waivers, both already net of refunds.
     collected += breakdown.paid - w;
     waived += w;
