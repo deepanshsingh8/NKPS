@@ -1456,7 +1456,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
           'Switch between the "Dues (N)" and "No Dues (N)" tabs.',
         ],
         gotcha:
-          "Dues are counted as of TODAY. \"Discount\" is the part of \"Paid\" that was a discount rather than money. \"Due Till Date\" and \"Annual Fee\" are deliberately different numbers — later instalments show in the annual figure but are not arrears. A student who left is counted as of their leaving date instead: the grey badge next to their name carries that date, and a \"Left On\" column appears in the export.",
+          "Dues are counted as of TODAY. \"Fees To Be Paid Till Date\" is what has fallen due so far; \"Paid\" is money received and \"Discount\" is kept apart from it. \"Due Till Date\" is what is owed today, and \"Transport Due\" is the bus fee's share of it. \"Total Due\" is what is still owed for the whole session, later instalments included. A student admitted during the session is charged the bus from their admission month. A student who left is counted as of their leaving date instead: the grey badge next to their name carries that date, and a \"Left On\" column appears in the export.",
       },
       {
         name: "See what is owed quarter by quarter",
@@ -2497,7 +2497,7 @@ export const WORKFLOWS: Workflow[] = [
     ],
     pitfalls: [
       "A transport line only appears on Record Payment if the student has a stop assigned AND that stop carries a fee for this year.",
-      'Dues are counted as of today — "Due Till Date" and "Annual Fee" are deliberately different numbers.',
+      'Dues are counted as of today — "Due Till Date" is what is owed now, "Total Due" is what is owed for the whole session.',
     ],
   },
   {

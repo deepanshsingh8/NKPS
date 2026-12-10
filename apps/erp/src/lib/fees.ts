@@ -316,6 +316,31 @@ export function sessionMonthOf(
 }
 
 /**
+ * The first session month a student can be charged a bus fee for (YYYY-MM),
+ * or null when the whole session is chargeable.
+ *
+ * A student admitted during the session was not on the bus before they
+ * joined the school. The arrangement on their enrollment carries no start
+ * date of its own, so without this it reads as in force from the session's
+ * first day: a child admitted on 16 June was billed the bus for April and
+ * May, and the dues register listed those two months as arrears against a
+ * family that had paid every fee it owed. The admission month itself is
+ * charged in full, the same rule a change of stop follows.
+ *
+ * Null for an admission before the session (a returning student), one dated
+ * after it, or one that is missing: all three bill the session as before.
+ */
+export function transportStartMonth(
+  admissionDate: string | null | undefined,
+  sessionMonthList: string[]
+): string | null {
+  const month = admissionDate?.slice(0, 7);
+  if (!month || sessionMonthList.length === 0) return null;
+  if (month <= sessionMonthList[0]) return null;
+  return sessionMonthList.includes(month) ? month : null;
+}
+
+/**
  * The bus fee month by month from a student's transport history (migration
  * 140). Each month is priced at the arrangement in force in it — a change
  * takes effect from the month it falls in, as the school chose — and is 0 in
@@ -327,7 +352,10 @@ export function transportMonthFees(opts: {
   periods: TransportPeriod[] | null | undefined;
   sessionMonthList: string[];
   stopFees: StopFeeLookup[];
+  /** The student's admission date; no month before it is charged. */
+  admissionDate?: string | null;
 }): TransportMonthFee[] | null {
+  const startMonth = transportStartMonth(opts.admissionDate, opts.sessionMonthList);
   const periods = [...(opts.periods ?? [])].sort((a, b) =>
     a.effective_from.localeCompare(b.effective_from)
   );
@@ -338,7 +366,11 @@ export function transportMonthFees(opts: {
     for (const p of periods) {
       if (p.effective_from.slice(0, 7) <= month) inForce = p;
     }
-    if (!inForce.has_transport || !inForce.bus_stop_id) {
+    if (
+      !inForce.has_transport ||
+      !inForce.bus_stop_id ||
+      (startMonth && month < startMonth)
+    ) {
       out.push({ month, amount: 0, bus_stop_id: null });
       continue;
     }
@@ -681,6 +713,11 @@ export function resolveTransportLine(opts: {
   transportPeriods?: TransportPeriod[] | null;
   /** The session's months, for pricing the history month by month. */
   sessionMonthList?: string[];
+  /**
+   * The student's admission date. A student admitted during the session is
+   * charged the bus from their admission month, not from April.
+   */
+  admissionDate?: string | null;
 }): TransportFeeLine | null {
   const { hasTransport, busStopId, direction, feeOverride, stopFees } = opts;
 
@@ -692,6 +729,7 @@ export function resolveTransportLine(opts: {
     periods: opts.transportPeriods,
     sessionMonthList: opts.sessionMonthList ?? [],
     stopFees,
+    admissionDate: opts.admissionDate,
   });
   if (monthFees) {
     if (!monthFees.some((m) => m.amount > 0)) return null;
@@ -728,13 +766,20 @@ export function resolveTransportLine(opts: {
   // every screen — the annual figure, what has fallen due, the quarter rows
   // and the month strip all read the same list.
   const months = opts.sessionMonthList ?? [];
+  const startMonth = transportStartMonth(opts.admissionDate, months);
   const monthFeesFlat =
     fee.frequency === "monthly" && months.length > 0
-      ? months.map<TransportMonthFee>((month) => ({
-          month,
-          amount: isTransportBillableMonth(month) ? amount : 0,
-          bus_stop_id: fee.bus_stop_id,
-        }))
+      ? months.map<TransportMonthFee>((month) =>
+          // Before the student joined the school: not on the bus, so the
+          // month carries no stop and shows as "off", not as a month to pay.
+          startMonth && month < startMonth
+            ? { month, amount: 0, bus_stop_id: null }
+            : {
+                month,
+                amount: isTransportBillableMonth(month) ? amount : 0,
+                bus_stop_id: fee.bus_stop_id,
+              }
+        )
       : null;
 
   return {
@@ -786,6 +831,8 @@ export function resolveEffectiveFeeLines(opts: {
   transportPeriods?: TransportPeriod[] | null;
   /** The session's months, needed with transportPeriods. */
   sessionMonthList?: string[];
+  /** The student's admission date: the bus is charged from that month on. */
+  admissionDate?: string | null;
 }): EffectiveFeeLine[] {
   const academic = resolveEffectiveFeeStructures(opts.structures, {
     studentStreamId: opts.studentStreamId,
