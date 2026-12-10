@@ -467,9 +467,9 @@ function StudentDuesSummary({
 function GroupedLabel({ group, label }: { group: string; label: string }) {
   return (
     <span className="inline-flex flex-col items-end leading-tight">
-      <span className="text-[10px] font-medium normal-case tracking-normal text-gray-400 dark:text-gray-500">
-        {group}
-      </span>
+      {/* Set like the heading under it, only lighter: a second typeface
+          size in one header row read as a mistake. */}
+      <span className="font-medium text-gray-400 dark:text-gray-500">{group}</span>
       <span>{label}</span>
     </span>
   );
@@ -510,11 +510,12 @@ function DuesTable({
   exportName: string;
   exportTitle: string;
 }) {
-  // Summary shows the answer; Full breakup shows the working. The register
+  // Full breakup (the default — the office asked for it) shows the working;
+  // Summary shows only the answer. The register
   // had grown to a dozen money columns side by side, and the fee office could
   // no longer tell which one to read. Both views are the same columns and the
   // same rows, so sort, filters and the export carry across the switch.
-  const [view, setView] = useState<"summary" | "full">("summary");
+  const [view, setView] = useState<"summary" | "full">("full");
   const full = view === "full";
   const money = (n: number) => (n > 0 ? inr(n) : null);
   const columns = useMemo<TableColumns<DuesRow>>(
@@ -673,11 +674,17 @@ function DuesTable({
   // read as blocks without a second header row (which the column-resize
   // handles cannot share a table with).
   const headStart = "border-l-2 border-l-gray-300 dark:border-l-gray-600";
+  // One type treatment for every figure: same size, same weight, digits
+  // aligned. Colour is the only thing that varies, and only where it means
+  // something — red is owed, green is clear. The single exception is Due
+  // Till Date, the figure the register exists to show: it is bold on a
+  // tinted column so the eye lands on it first.
+  const num = "text-right tabular-nums";
   const dash = <span className="text-gray-300 dark:text-gray-600">—</span>;
   const amount = (n: number) => (n > 0 ? inr(n) : dash);
   const due = (n: number) =>
     n > 0 ? (
-      <span className="font-medium text-red-600 dark:text-red-400">{inr(n)}</span>
+      <span className="text-red-600 dark:text-red-400">{inr(n)}</span>
     ) : (
       <span className="text-green-600 dark:text-green-400">Nil</span>
     );
@@ -692,8 +699,8 @@ function DuesTable({
         >
           {(
             [
-              ["summary", "Summary"],
               ["full", "Full breakup"],
+              ["summary", "Summary"],
             ] as const
           ).map(([value, label]) => (
             <Button
@@ -772,7 +779,14 @@ function DuesTable({
               <GroupedLabel group="Transport" label="Due" />
             </SortFilterHead>
             <SortFilterHead ctl={table} col="late_fee" align="right" className={headStart} />
-            <SortFilterHead ctl={table} col="dues" align="right" />
+            <SortFilterHead
+              ctl={table}
+              col="dues"
+              align="right"
+              // Pinned to the right edge along with its cells below, so the
+              // figure everyone is looking for never scrolls out of view.
+              className="right-0 z-20! bg-gray-200! text-gray-900! shadow-[-1px_0_0_var(--color-gray-300)]! dark:bg-gray-700! dark:text-white!"
+            />
             {full && (
               <SortFilterHead ctl={table} col="expected" align="right" className={headStart}>
                 <GroupedLabel group="Whole Session" label="Annual Fee" />
@@ -847,52 +861,57 @@ function DuesTable({
               </TableCell>
               {full && (
                 <>
-                  <TableCell className={cn("text-right", headStart)}>
+                  <TableCell className={cn(num, headStart)}>
                     {inr(r.school.billedToDate)}
                   </TableCell>
-                  <TableCell className="text-right">{inr(r.school.paid)}</TableCell>
-                  <TableCell className="text-right text-gray-600 dark:text-gray-300">
-                    {amount(r.school.discount)}
-                  </TableCell>
+                  <TableCell className={num}>{inr(r.school.paid)}</TableCell>
+                  <TableCell className={num}>{amount(r.school.discount)}</TableCell>
                 </>
               )}
-              <TableCell className={cn("text-right", !full && headStart)}>
+              <TableCell className={cn(num, !full && headStart)}>
                 {due(r.school.due)}
               </TableCell>
               {/* A student never on the bus this session has no bus figures
                   at all: a dash, not a "Nil" that reads as paid up. */}
               {full && (
                 <>
-                  <TableCell className={cn("text-right", headStart)}>
+                  <TableCell className={cn(num, headStart)}>
                     {amount(r.transport.billedToDate)}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className={num}>
                     {amount(r.transport.paid + r.transport.discount)}
                   </TableCell>
                 </>
               )}
-              <TableCell className="text-right">
+              <TableCell className={num}>
                 {r.transport.expected > 0 || r.transport.paid > 0
                   ? due(r.transport.due)
                   : dash}
               </TableCell>
-              <TableCell className={cn("text-right text-amber-700 dark:text-amber-400", headStart)}>
-                {amount(r.late_fee)}
+              <TableCell className={cn(num, headStart)}>
+                {r.late_fee > 0 ? (
+                  <span className="text-amber-700 dark:text-amber-400">{inr(r.late_fee)}</span>
+                ) : (
+                  dash
+                )}
               </TableCell>
-              <TableCell className="text-right text-base font-semibold">
+              <TableCell
+                className={cn(
+                  num,
+                  // Opaque fills: the cell is pinned, and the columns that
+                  // scroll under it must not show through.
+                  "sticky right-0 z-[1] font-bold shadow-[-1px_0_0_var(--color-gray-200)]",
+                  r.dues > 0
+                    ? "bg-red-50 dark:bg-red-950"
+                    : "bg-green-50 dark:bg-green-950"
+                )}
+              >
                 {due(r.dues)}
               </TableCell>
               {full && (
-                <TableCell className={cn("text-right text-gray-500 dark:text-gray-400", headStart)}>
-                  {inr(r.expected)}
-                </TableCell>
+                <TableCell className={cn(num, headStart)}>{inr(r.expected)}</TableCell>
               )}
-              <TableCell
-                className={cn(
-                  "text-right text-gray-600 dark:text-gray-300",
-                  !full && headStart
-                )}
-              >
+              <TableCell className={cn(num, !full && headStart)}>
                 {r.total_outstanding > 0 ? inr(r.total_outstanding) : "Nil"}
               </TableCell>
               <TableCell>
