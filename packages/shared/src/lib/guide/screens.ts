@@ -1078,11 +1078,12 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
           "The pass rate shown here is a fixed 40% cut-off, NOT your Result Master pass criteria. Treat it as indicative only.",
       },
       {
-        name: "Edit one student's marks",
+        name: "Enter or edit one student's marks",
         steps: [
           'Click "Edit student results".',
           "Filter by class and exam, or search for the student, then click them.",
           'Expand an exam card, edit "Obtained" and click "Save".',
+          'For a subject marked "missing — add marks", type the marks and click "Add". Exams with no marks yet are listed too.',
         ],
         gotcha:
           'Published rows are locked — only "Unlock" shows. Unlocking makes the published marksheet inconsistent until you re-publish from Publish & Finalize.',
