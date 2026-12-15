@@ -3,6 +3,8 @@ import { dbErrorResponse } from "@nkps/shared/lib/api-errors";
 import { z } from "zod";
 import { verifyAdminOrEditorWithUser } from "@nkps/shared/lib/verify-admin";
 import { computeGrade, resolveGradeScaleForClass } from "@/lib/grading";
+import { examAppliesToClass } from "@/lib/exam-level";
+import type { ExamClassLevel } from "@nkps/shared/types";
 
 // Per-student results editor (admin / editor with `results` feature).
 // Lets staff search a student and edit/delete their marks across exams,
@@ -15,7 +17,8 @@ import { computeGrade, resolveGradeScaleForClass } from "@/lib/grading";
 // rows (no class-wide republish needed).
 
 // GET /api/results/by-student?student_id=...
-// Returns: student summary, list of exams the student has results for,
+// Returns: student summary, every exam the student has results for plus the
+// current-year exams their class sits (so first marks can be entered here),
 // and all results grouped by exam → subject.
 export async function GET(request: NextRequest) {
   const auth = await verifyAdminOrEditorWithUser("results");
@@ -169,6 +172,40 @@ export async function GET(request: NextRequest) {
       updated_at: r.updated_at as string,
     });
     resultsByExam.set(exam.id, list);
+  }
+
+  // Exams with no marks yet. Without these an admin could correct marks but
+  // never enter a student's first one.
+  if (
+    primaryClass &&
+    currentYear &&
+    primaryEnrollment?.status === "active" &&
+    primaryClass.academic_year_id === currentYear.id
+  ) {
+    const { data: yearExams, error: yearExamsErr } = await admin
+      .from("exam_types")
+      .select("id, name, max_marks, sort_order, class_level")
+      .eq("academic_year_id", currentYear.id);
+    if (yearExamsErr) {
+      return dbErrorResponse(yearExamsErr, "results/by-student exam types");
+    }
+    for (const exam of yearExams ?? []) {
+      if (examMap.has(exam.id)) continue;
+      if (!examAppliesToClass(exam.class_level as ExamClassLevel, primaryClass.name)) {
+        continue;
+      }
+      examMap.set(exam.id, {
+        exam_type_id: exam.id,
+        exam_name: exam.name,
+        exam_max_marks: Number(exam.max_marks),
+        sort_order: exam.sort_order ?? 0,
+        academic_year_id: currentYear.id,
+        class_id: primaryClass.id,
+        class_name: primaryClass.name,
+        class_section: primaryClass.section,
+        class_stream: pickStream(primaryClass.streams),
+      });
+    }
   }
 
   // This endpoint returns EVERY year's results (there is no year filter on

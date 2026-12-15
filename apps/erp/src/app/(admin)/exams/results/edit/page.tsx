@@ -274,7 +274,7 @@ function AdminResultsEditPageInner() {
             Edit Student Results
           </h1>
           <p className="text-gray-500 dark:text-gray-400 mt-1">
-            Search any student and edit their per-subject marks across exams.
+            Search any student and enter or edit their per-subject marks.
             Independent of teacher class/subject assignments.
           </p>
         </div>
@@ -472,15 +472,15 @@ function AdminResultsEditPageInner() {
             <Card>
               <CardContent className="pt-6">
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  This student has no recorded results yet. Use the regular
-                  marks-entry workflow on{" "}
+                  No exams to show. Either this student has no active class
+                  this year, or no exams are set up for their class on{" "}
                   <Link
-                    href="/exams/marks-entry"
+                    href="/exams/types"
                     className="text-blue-600 dark:text-blue-400 underline"
                   >
-                    Marks Entry
-                  </Link>{" "}
-                  to add marks.
+                    Exam Types
+                  </Link>
+                  .
                 </p>
               </CardContent>
             </Card>
@@ -586,7 +586,7 @@ function ExamCard({ exam, studentId, isOpen, onToggle, onChanged }: ExamCardProp
             </div>
             <div className="text-xs text-gray-500 dark:text-gray-400">
               {classLabel(exam.class_name, exam.class_section, exam.class_stream)} ·{" "}
-              {totalCount} subject{totalCount === 1 ? "" : "s"} · max {exam.exam_max_marks}
+              {totalCount} of {totalCount + missingSubjects.length} subjects entered · max {exam.exam_max_marks}
             </div>
           </div>
         </div>
@@ -601,7 +601,7 @@ function ExamCard({ exam, studentId, isOpen, onToggle, onChanged }: ExamCardProp
               {publishedCount}/{totalCount} published
             </Badge>
           ) : (
-            <Badge variant="outline">Draft</Badge>
+            <Badge variant="outline">{totalCount > 0 ? "Draft" : "No marks"}</Badge>
           )}
         </div>
       </button>
@@ -646,6 +646,18 @@ function ExamCard({ exam, studentId, isOpen, onToggle, onChanged }: ExamCardProp
             </div>
           ) : null}
 
+          {totalCount + missingSubjects.length === 0 ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              No subjects are assigned to this class yet. Assign them on{" "}
+              <Link
+                href="/academics/subjects"
+                className="text-blue-600 dark:text-blue-400 underline"
+              >
+                Subjects
+              </Link>
+              .
+            </p>
+          ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -683,6 +695,7 @@ function ExamCard({ exam, studentId, isOpen, onToggle, onChanged }: ExamCardProp
               </TableBody>
             </Table>
           </div>
+          )}
         </CardContent>
       ) : null}
     </Card>
