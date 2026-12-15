@@ -761,8 +761,28 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     path: "/exams",
     title: "Exams",
     purpose:
-      "Hub page for the examination module — a tile each for Exam Types, Grade Master, Result Master, Header / Footer, Non-Scholastic Masters, Exam Timetable, Admit Cards, Results and Class Tests.",
+      "Where every class stands in an exam — timetable, marks, shown to parents, finalized — and the way into every exam screen. The sidebar has one entry per job (Schedule & Admit Cards, Marks Entry, Results & Publishing, Parent Meetings, Exam Setup); the screens inside a job are tabs across the top of the page.",
     tasks: [
+      {
+        name: "See what is left to do for an exam",
+        steps: [
+          'Pick the exam under "Exam".',
+          "Read across each class: Timetable, Marks, Shown to parents, Finalized.",
+          "Click a cell to open that screen with the class and exam already chosen.",
+        ],
+        gotcha:
+          "A subject counts under Marks as soon as ONE student has a mark in it, so a full count does not mean every student is entered. An amber mark beside the count lists the subjects nobody has started.",
+      },
+      {
+        name: "Keep the same class and exam across screens",
+        steps: [
+          "Pick a Class and Exam on any exam screen.",
+          "Move between the tabs, or to another exam screen — the choice comes with you.",
+          "Use the arrows beside Class to step to the previous or next class.",
+        ],
+        gotcha:
+          'If you have typed something that is not saved, you are asked before it is discarded — except by the Back button of the browser. Screens that only work on the running year say "This screen always shows the current session."',
+      },
       {
         name: "Set a new session up in the right order",
         steps: [
@@ -771,7 +791,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
           "Only then enter marks, and publish last.",
         ],
         gotcha:
-          "The tiles are laid out for browsing, not as a running order. Result Master's ADVANCED tab is the step people skip, and skipping it is the single most damaging mistake in this module.",
+          "The Exam Setup tabs run in this order. Result Master's ADVANCED tab is the step people skip, and skipping it is the single most damaging mistake in this module.",
       },
     ],
     related: ["/exams/grade-master", "/exams/result-master", "/exams/results"],
@@ -828,6 +848,12 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
           "The Weightage % you type here does NOT drive report cards. It only seeds the grid on Result Master → Advanced, and nothing is saved until you press Save there.",
       },
       {
+        name: "Delete an exam",
+        steps: ["Click the red bin on the row and confirm."],
+        gotcha:
+          "An exam that has marks, co-scholastic grades, marksheets, retests, remarks or datesheet rows can't be deleted. The message lists what is still attached.",
+      },
+      {
         name: "Balance a level to 100%",
         steps: [
           "Click a level card — All, Pre-Primary, Primary, Middle, Secondary or Sr. Sec.",
@@ -849,7 +875,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         name: "Create the master for a class",
         steps: [
-          "Pick a class and academic year.",
+          "Pick a Class (and the session, if it is not the current one).",
           'Click "Create Result Master".',
         ],
         adminOnly: true,
@@ -946,7 +972,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         name: "Grade a class",
         steps: [
-          "Pick Class, Exam Type and Co-scholastic Subject — the grid only appears when all three are set.",
+          "Pick Class, Exam and Co-scholastic subject — the grid only appears when all three are set.",
           'Choose a grade in each cell ("—" clears it).',
           'Click "Save All".',
         ],
@@ -999,8 +1025,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         name: "Generate admit cards",
         steps: [
           'Open the "Generate" tab.',
-          "Set Exam, Class and Template.",
-          'Click "Display students".',
+          "Pick Class, Exam and Template — the students appear by themselves.",
           'Tick rows and click "Download Selected (N)", or "Download Class (N)".',
         ],
         gotcha:
@@ -1069,24 +1094,13 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     path: "/exams/results",
     title: "Results",
     purpose:
-      "Read-only class and subject performance summary for one exam, plus the way into editing marks and historical import.",
+      "Read-only class and subject performance summary for one exam, plus historical import. Marks are entered under Marks Entry → Student Marks.",
     tasks: [
       {
         name: "Review a class's performance",
-        steps: ["Pick Class and Exam Type.", "Read the summary cards and subject breakdown."],
+        steps: ["Pick Class and Exam.", "Read the summary cards and subject breakdown."],
         gotcha:
           "The pass rate shown here is a fixed 40% cut-off, NOT your Result Master pass criteria. Treat it as indicative only.",
-      },
-      {
-        name: "Enter or edit one student's marks",
-        steps: [
-          'Click "Edit student results".',
-          "Filter by class and exam, or search for the student, then click them.",
-          'Expand an exam card, edit "Obtained" and click "Save".',
-          'For a subject marked "missing — add marks", type the marks and click "Add". Exams with no marks yet are listed too.',
-        ],
-        gotcha:
-          'Published rows are locked — only "Unlock" shows. Unlocking makes the published marksheet inconsistent until you re-publish from Publish & Finalize.',
       },
       {
         name: "Import results from the old ERP",
@@ -1100,7 +1114,34 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
           "It auto-creates missing classes, subjects and exam types. Those synthetic exam types arrive with no weightage, so imported years compute a zero final result until you configure Result Master → Advanced for them.",
       },
     ],
-    related: ["/exams/publish", "/exams/result-master", "/teacher/results"],
+    related: ["/exams/results/edit", "/exams/publish", "/exams/result-master"],
+  },
+  {
+    path: "/exams/results/edit",
+    title: "Student Marks",
+    purpose:
+      "Enter or correct any student's marks in any subject, whoever teaches it. Teachers enter marks for their own subjects from their own login.",
+    tasks: [
+      {
+        name: "Enter or edit a student's marks",
+        steps: [
+          "Pick a Class to list its students, or search by name or admission number, then click the student.",
+          "Open the exam — the one picked under Exam opens by itself.",
+          'Type marks under "Obtained" for as many subjects as you like.',
+          'Click "Save marks", or "Save & next student" to carry on down the list.',
+        ],
+        needs: "Subjects assigned to the class, and an exam type for its level.",
+        gotcha:
+          'Published rows are locked — only "Unlock" shows. Unlocking hides them from parents until you publish again from Publish & Finalize.',
+      },
+      {
+        name: "Remove a mark",
+        steps: ["Click the red bin on the row.", 'Click "Delete" to confirm.'],
+        gotcha:
+          "Emptying the box does not remove a mark; the bin does. A student with no mark is different from one who scored 0.",
+      },
+    ],
+    related: ["/exams/results", "/exams/publish", "/teacher/results"],
   },
   {
     path: "/exams/publish",
@@ -1111,9 +1152,9 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         name: "Stage 1 — make marks visible online",
         steps: [
-          "Pick Class and Exam Type.",
-          'Check the "Published N / M" counter.',
-          'Click "Publish all".',
+          "Pick Class and Exam.",
+          'Check the "Published N / M" counter under "1 · Show to parents online".',
+          'Click "Publish all", check the class and exam named in the question, and click "Publish".',
         ],
         gotcha:
           "This is what gates parent and student visibility. Unpublished marks still show in Result Master → Preview, so \"it works for me but parents see nothing\" is normal and this is the fix. Publishing also locks the rows against editing.",
@@ -1121,9 +1162,9 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         name: "Stage 2 — freeze the marksheets",
         steps: [
-          'Review the Students / Finalized / Pending tiles under "Stage 2 · Finalize Marksheet".',
+          'Review the Students / Finalized / Pending tiles under "2 · Freeze the official marksheets".',
           'Click "Finalize all", or tick rows and click "Finalize selected (N)".',
-          "When re-finalizing, type a reason when prompted.",
+          "Confirm. If any are already finalized, a reason is asked for first.",
         ],
         gotcha:
           "A snapshot is frozen — later mark edits do NOT change a finalized marksheet. Fixing marks and re-finalizing is the only correction path, and each one bumps the version.",
@@ -1131,8 +1172,8 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         name: "Year-final marksheet",
         steps: [
-          'With a class selected, scroll to "Year-Final Marksheet".',
-          'Click "Finalize all".',
+          'With a class selected, scroll to "Year-Final Marksheet" at the bottom.',
+          'Click "Finalize all", then "Finalize year".',
         ],
         gotcha:
           "This runs off the class's academic year, not the exam-type selector. Snapshotting a class whose Advanced weightages were never saved freezes zeros into the official year-final PDFs.",
@@ -1198,7 +1239,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         name: "Record retest marks",
         steps: [
-          "Set Class, Parent exam and Retest date.",
+          "Pick the Class, the Exam that was failed, and the Retest date.",
           "Review the eligibility table.",
           'Type "Retest marks" — the Outcome computes on blur and can be overridden.',
           'Click "Save retest marks".',
@@ -1254,7 +1295,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       {
         name: "Export the consolidated sheet",
         steps: [
-          "Pick Academic Year, then Class.",
+          "Pick Class (and the session, if it is not the current one).",
           'Check the preview — each exam header shows its weight, e.g. "Annual (40%)".',
           'Click "CSV" or "PDF".',
         ],
@@ -2400,6 +2441,7 @@ export const WORKFLOWS: Workflow[] = [
       {
         path: "/teacher/results",
         what: "Teachers enter marks for their class and subject.",
+        why: "The office can enter or correct any student's marks under Exams → Student Marks.",
       },
       {
         path: "/exams/publish",
@@ -2601,7 +2643,7 @@ export const WORKFLOWS: Workflow[] = [
     steps: [
       {
         path: "/exams/publish",
-        what: "Exam marks and report cards: Stage 1 · Online Publish for that class and exam.",
+        what: 'Exam marks and report cards: "1 · Show to parents online" for that class and exam.',
       },
       {
         path: "/teacher/class-tests",

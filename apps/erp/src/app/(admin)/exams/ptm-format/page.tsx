@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { formatClassName } from "@nkps/shared/lib/utils";
 import { useIsAdmin } from "@nkps/shared/hooks/useIsAdmin";
+import { useExamScope } from "@/components/exams/ExamScope";
 import type { Class, ExamType } from "@nkps/shared/types";
 
 interface PtmFormat {
@@ -82,7 +83,7 @@ export default function AdminPtmFormatPage() {
 
   const [classes, setClasses] = useState<Class[]>([]);
   const [examTypes, setExamTypes] = useState<ExamType[]>([]);
-  const [genClassId, setGenClassId] = useState("");
+  const { classId: genClassId, setClassId: setGenClassId } = useExamScope();
   const [genExamId, setGenExamId] = useState<string>("__none__");
   const [genTemplateId, setGenTemplateId] = useState<string>("__default__");
 
@@ -263,11 +264,126 @@ export default function AdminPtmFormatPage() {
           PTM Format
         </h1>
         <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Configure the printable handout given to parents before a
-          parent-teacher meeting, and generate per-student copies for a
-          class.
+          The handout given to parents before a meeting. Print one page per
+          student for a class; what it contains is set by its template.
         </p>
       </div>
+
+      {/* Generator */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Download className="h-4 w-4 text-navy-900 dark:text-gold-500" />
+            Generate PDF
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Class</label>
+              <Select
+                value={genClassId}
+                onValueChange={(v) => setGenClassId(v ?? "")}
+                items={classes.map((c) => ({
+                  value: c.id,
+                  label: formatClassName(c),
+                }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select class" />
+                </SelectTrigger>
+                <SelectContent>
+                  {classes.map((c) => (
+                    <SelectItem key={c.id} value={c.id} label={formatClassName(c)}>
+                      {formatClassName(c)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">
+                Exam (performance snapshot)
+              </label>
+              <Select
+                value={genExamId}
+                onValueChange={(v) => setGenExamId(v ?? "__none__")}
+                items={[
+                  { value: "__none__", label: "(Skip performance snapshot)" },
+                  ...examTypes.map((e) => ({ value: e.id, label: e.name })),
+                ]}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__" label="(Skip performance snapshot)">
+                    (Skip performance snapshot)
+                  </SelectItem>
+                  {examTypes.map((e) => (
+                    <SelectItem key={e.id} value={e.id} label={e.name}>
+                      {e.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">
+                Template
+              </label>
+              <Select
+                value={genTemplateId}
+                onValueChange={(v) => setGenTemplateId(v ?? "__default__")}
+                items={[
+                  { value: "__default__", label: "(Use default)" },
+                  ...templates
+                    .filter((t) => t.is_active)
+                    .map((t) => ({
+                      value: t.id,
+                      label: `${t.name}${t.is_default ? " · default" : ""}`,
+                    })),
+                ]}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__default__" label="(Use default)">
+                    (Use default)
+                  </SelectItem>
+                  {templates
+                    .filter((t) => t.is_active)
+                    .map((t) => (
+                      <SelectItem
+                        key={t.id}
+                        value={t.id}
+                        label={`${t.name}${t.is_default ? " · default" : ""}`}
+                      >
+                        {t.name}
+                        {t.is_default ? " · default" : ""}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="mt-5 flex items-center justify-end">
+            <Button onClick={handleGenerate} disabled={!canGenerate}>
+              {generating ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4 mr-2" />
+              )}
+              {generating ? "Generating…" : "Download PDF"}
+            </Button>
+          </div>
+          <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-3">
+            One page per enrolled student. Performance snapshot is
+            class-scope only; select an exam to include subject marks.
+          </p>
+        </CardContent>
+      </Card>
 
       {isAdmin && (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -507,122 +623,6 @@ export default function AdminPtmFormatPage() {
         </Card>
       </div>
       )}
-
-      {/* Generator */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Download className="h-4 w-4 text-navy-900 dark:text-gold-500" />
-            Generate PDF
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">Class</label>
-              <Select
-                value={genClassId}
-                onValueChange={(v) => setGenClassId(v ?? "")}
-                items={classes.map((c) => ({
-                  value: c.id,
-                  label: formatClassName(c),
-                }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select class" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((c) => (
-                    <SelectItem key={c.id} value={c.id} label={formatClassName(c)}>
-                      {formatClassName(c)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">
-                Exam (performance snapshot)
-              </label>
-              <Select
-                value={genExamId}
-                onValueChange={(v) => setGenExamId(v ?? "__none__")}
-                items={[
-                  { value: "__none__", label: "(Skip performance snapshot)" },
-                  ...examTypes.map((e) => ({ value: e.id, label: e.name })),
-                ]}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__" label="(Skip performance snapshot)">
-                    (Skip performance snapshot)
-                  </SelectItem>
-                  {examTypes.map((e) => (
-                    <SelectItem key={e.id} value={e.id} label={e.name}>
-                      {e.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">
-                Template
-              </label>
-              <Select
-                value={genTemplateId}
-                onValueChange={(v) => setGenTemplateId(v ?? "__default__")}
-                items={[
-                  { value: "__default__", label: "(Use default)" },
-                  ...templates
-                    .filter((t) => t.is_active)
-                    .map((t) => ({
-                      value: t.id,
-                      label: `${t.name}${t.is_default ? " · default" : ""}`,
-                    })),
-                ]}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__default__" label="(Use default)">
-                    (Use default)
-                  </SelectItem>
-                  {templates
-                    .filter((t) => t.is_active)
-                    .map((t) => (
-                      <SelectItem
-                        key={t.id}
-                        value={t.id}
-                        label={`${t.name}${t.is_default ? " · default" : ""}`}
-                      >
-                        {t.name}
-                        {t.is_default ? " · default" : ""}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="mt-5 flex items-center justify-end">
-            <Button onClick={handleGenerate} disabled={!canGenerate}>
-              {generating ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4 mr-2" />
-              )}
-              {generating ? "Generating…" : "Download PDF"}
-            </Button>
-          </div>
-          <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-3">
-            One page per enrolled student. Performance snapshot is
-            class-scope only; select an exam to include subject marks.
-          </p>
-        </CardContent>
-      </Card>
     </div>
   );
 }

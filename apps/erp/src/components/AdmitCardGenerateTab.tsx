@@ -1,12 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { adminFetch } from "@nkps/shared/lib/admin-api";
 import { Button } from "@nkps/shared/components/ui/button";
-import { AcademicSessionPicker } from "@nkps/shared/components/AcademicSessionPicker";
-import { useAcademicSession } from "@nkps/shared/lib/hooks/use-academic-session";
-import { Label } from "@nkps/shared/components/ui/label";
 import { Checkbox } from "@nkps/shared/components/ui/checkbox";
 import { Card, CardContent } from "@nkps/shared/components/ui/card";
 import {
@@ -32,8 +30,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { saveResponse } from "@nkps/shared/lib/table-export";
-import { formatClassName } from "@nkps/shared/lib/utils";
-import type { Class, ExamType } from "@nkps/shared/types";
+import {
+  ExamScopeBar,
+  PickFirst,
+  ScopeField,
+} from "@/components/exams/ExamPageHeader";
+import { useExamScope } from "@/components/exams/ExamScope";
 
 interface TemplateOption {
   id: string;
@@ -61,15 +63,15 @@ export function AdmitCardGenerateTab({
 }: {
   templates: TemplateOption[];
 }) {
-  const [classes, setClasses] = useState<Class[]>([]);
-  const [examTypes, setExamTypes] = useState<ExamType[]>([]);
-  const [selectedExamTypeId, setSelectedExamTypeId] = useState("");
-  const [selectedClassId, setSelectedClassId] = useState("");
+  const {
+    classId: selectedClassId,
+    examTypeId: selectedExamTypeId,
+    hrefWithScope,
+  } = useExamScope();
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [scheduleCheck, setScheduleCheck] = useState<ScheduleCheck | null>(null);
-  const [loading, setLoading] = useState(true);
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [downloading, setDownloading] = useState(false);
   // The row being downloaded, so a double-click can't fire two renders.
@@ -88,45 +90,17 @@ export function AdmitCardGenerateTab({
     }
   }, [activeTemplates, selectedTemplateId]);
 
-  // Classes and exam types are both year-scoped, so admit-card generation
-  // follows the session picker — reprinting a previous year's card needs that
-  // year's classes, not this year's.
-  const session = useAcademicSession();
-  const sessionId = session.sessionId;
-
-  const fetchInitial = useCallback(async () => {
-    const supabase = createClient();
-    let yearQuery = supabase.from("academic_years").select("id");
-    yearQuery = sessionId
-      ? yearQuery.eq("id", sessionId)
-      : yearQuery.eq("is_current", true);
-    const { data: current } = await yearQuery.maybeSingle();
-    if (!current) return;
-
-    const [classesRes, examsRes] = await Promise.all([
-      supabase
-        .from("classes")
-        .select("*, streams:stream_id(name)")
-        .eq("academic_year_id", current.id)
-        .order("sort_order", { ascending: true }),
-      supabase
-        .from("exam_types")
-        .select("*")
-        .eq("academic_year_id", current.id)
-        .order("sort_order", { ascending: true }),
-    ]);
-    setClasses((classesRes.data as Class[]) ?? []);
-    setExamTypes((examsRes.data as ExamType[]) ?? []);
-  }, [sessionId]);
-
-  useEffect(() => {
-    fetchInitial().finally(() => setLoading(false));
-  }, [fetchInitial]);
-
+  // Students appear as soon as a class and exam are picked. The counter drops
+  // a slower answer for a class that has since been left, so a download can
+  // never pair one class's students with another's exam.
+  const latestLoad = useRef(0);
   const loadStudents = useCallback(async () => {
+    const load = ++latestLoad.current;
+    setStudents([]);
+    setSelectedIds(new Set());
+    setScheduleCheck(null);
     if (!selectedClassId || !selectedExamTypeId) {
-      setStudents([]);
-      setScheduleCheck(null);
+      setLoadingStudents(false);
       return;
     }
     setLoadingStudents(true);
@@ -143,6 +117,7 @@ export function AdmitCardGenerateTab({
         .eq("status", "active")
         .order("roll_number", { ascending: true, nullsFirst: false });
 
+      if (load !== latestLoad.current) return;
       if (error) {
         toast.error("Failed to load students");
         setStudents([]);
@@ -165,7 +140,6 @@ export function AdmitCardGenerateTab({
           };
         });
         setStudents(rows);
-        setSelectedIds(new Set());
       }
 
       // Schedule sanity check so admin knows if the admit card will have
@@ -175,11 +149,17 @@ export function AdmitCardGenerateTab({
         .select("id", { count: "exact", head: true })
         .eq("class_id", selectedClassId)
         .eq("exam_type_id", selectedExamTypeId);
+      if (load !== latestLoad.current) return;
       setScheduleCheck({ exists: (count ?? 0) > 0, count: count ?? 0 });
     } finally {
-      setLoadingStudents(false);
+      if (load === latestLoad.current) setLoadingStudents(false);
     }
   }, [selectedClassId, selectedExamTypeId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadStudents();
+  }, [loadStudents]);
 
   const toggleOne = (id: string) => {
     setSelectedIds((prev) => {
@@ -270,126 +250,64 @@ export function AdmitCardGenerateTab({
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-40">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    );
-  }
-
   const allSelected =
     students.length > 0 && selectedIds.size === students.length;
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <AcademicSessionPicker state={session} />
-      </div>
-      <Card className="bg-white dark:bg-card rounded-2xl">
-        <CardContent className="pt-6 space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="space-y-1">
-              <Label>Exam</Label>
-              <Select
-                value={selectedExamTypeId}
-                items={examTypes.map((e) => ({ value: e.id, label: e.name }))}
-                onValueChange={(v) => v && setSelectedExamTypeId(v)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select exam" />
-                </SelectTrigger>
-                <SelectContent>
-                  {examTypes.map((e) => (
-                    <SelectItem key={e.id} value={e.id} label={e.name}>
-                      {e.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>Class</Label>
-              <Select
-                value={selectedClassId}
-                items={classes.map((c) => ({
-                  value: c.id,
-                  label: formatClassName(c),
-                }))}
-                onValueChange={(v) => v && setSelectedClassId(v)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select class" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((c) => (
-                    <SelectItem
-                      key={c.id}
-                      value={c.id}
-                      label={formatClassName(c)}
-                    >
-                      {formatClassName(c)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>Template</Label>
-              <Select
-                value={selectedTemplateId}
-                items={activeTemplates.map((t) => ({
-                  value: t.id,
-                  label: t.is_default ? `${t.name} (default)` : t.name,
-                }))}
-                onValueChange={(v) => v && setSelectedTemplateId(v)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select template" />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeTemplates.map((t) => (
-                    <SelectItem key={t.id} value={t.id} label={t.name}>
-                      {t.name} {t.is_default ? "· Default" : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+      <ExamScopeBar>
+        <ScopeField label="Template">
+          <Select
+            value={selectedTemplateId}
+            items={activeTemplates.map((t) => ({
+              value: t.id,
+              label: t.is_default ? `${t.name} (default)` : t.name,
+            }))}
+            onValueChange={(v) => v && setSelectedTemplateId(v)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select template" />
+            </SelectTrigger>
+            <SelectContent>
+              {activeTemplates.map((t) => (
+                <SelectItem key={t.id} value={t.id} label={t.name}>
+                  {t.name} {t.is_default ? "· Default" : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </ScopeField>
+      </ExamScopeBar>
 
-          <div className="flex gap-2 pt-2">
-            <Button
-              onClick={loadStudents}
-              disabled={!selectedExamTypeId || !selectedClassId}
-              className="bg-navy-900 text-white hover:bg-navy-900/90"
+      {scheduleCheck && !scheduleCheck.exists && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/20 p-3 text-xs text-amber-800 dark:text-amber-300">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div>
+            No papers are scheduled for this class and exam yet. Cards will
+            still print, but with an empty timetable.
+            Fill in the{" "}
+            <Link
+              href={hrefWithScope("/exams/timetable")}
+              className="underline font-medium"
             >
-              {loadingStudents && (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              )}
-              Display students
-            </Button>
+              Exam Timetable
+            </Link>{" "}
+            first for a complete card.
           </div>
+        </div>
+      )}
 
-          {scheduleCheck && !scheduleCheck.exists && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/20 p-3 text-xs text-amber-800 dark:text-amber-300">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <div>
-                No exam schedule rows exist for this class &amp; exam. The admit
-                card will still generate, but the schedule table will be empty.
-                Add rows on{" "}
-                <a
-                  href="/exams/timetable"
-                  className="underline font-medium"
-                >
-                  /exams/timetable
-                </a>{" "}
-                first for a complete card.
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {!(selectedClassId && selectedExamTypeId) ? (
+        <PickFirst>Pick a class and an exam to list its students.</PickFirst>
+      ) : loadingStudents ? (
+        <div className="flex items-center justify-center h-40">
+          <Loader2 className="h-5 w-5 animate-spin" />
+        </div>
+      ) : (
+        students.length === 0 && (
+          <PickFirst>No active students in this class.</PickFirst>
+        )
+      )}
 
       {students.length > 0 && (
         <Card className="bg-white dark:bg-card rounded-2xl">

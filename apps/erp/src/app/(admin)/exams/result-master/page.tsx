@@ -1,11 +1,8 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
-import { createClient } from "@nkps/shared/lib/supabase/client";
-import { useUrlState } from "@nkps/shared/lib/hooks/use-url-state";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { adminFetch, adminDelete } from "@nkps/shared/lib/admin-api";
 import { Button } from "@nkps/shared/components/ui/button";
-import { Label } from "@nkps/shared/components/ui/label";
 import { Card, CardContent } from "@nkps/shared/components/ui/card";
 import {
   Dialog,
@@ -15,13 +12,6 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@nkps/shared/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@nkps/shared/components/ui/select";
 import {
   Tabs,
   TabsContent,
@@ -35,18 +25,15 @@ import { BasicRulesTab } from "@/components/result-master/BasicRulesTab";
 import { SubjectsTab } from "@/components/result-master/SubjectsTab";
 import { AdvancedTab } from "@/components/result-master/AdvancedTab";
 import { PreviewTab } from "@/components/result-master/PreviewTab";
+import {
+  ExamPageHeader,
+  ExamScopeBar,
+  PickFirst,
+} from "@/components/exams/ExamPageHeader";
+import { useExamScope } from "@/components/exams/ExamScope";
 import type { ExamConfigWithType } from "@/components/result-master/helpers";
 import type { GradeScale } from "@/lib/grading";
-import type {
-  AcademicYear,
-  Class,
-  ResultMaster,
-  ResultMasterSubject,
-} from "@nkps/shared/types";
-
-interface ClassOption extends Class {
-  streams?: { name: string | null } | { name: string | null }[] | null;
-}
+import type { ResultMaster, ResultMasterSubject } from "@nkps/shared/types";
 
 interface LoadedBundle {
   master: ResultMaster | null;
@@ -58,27 +45,15 @@ interface LoadedBundle {
 type TabKey = "basic" | "subjects" | "advanced" | "preview";
 
 export default function AdminResultMasterPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="flex items-center justify-center h-64">
-          <Loader2 className="h-6 w-6 animate-spin" />
-        </div>
-      }
-    >
-      <AdminResultMasterContent />
-    </Suspense>
-  );
-}
-
-function AdminResultMasterContent() {
-  // Filter state lives in the URL so back-navigation restores it (UX-1).
-  const [urlClassId, setUrlClassId] = useUrlState("class_id");
-  const [urlYearId, setUrlYearId] = useUrlState("academic_year_id");
-
-  const [classes, setClasses] = useState<ClassOption[]>([]);
-  const [years, setYears] = useState<AcademicYear[]>([]);
-  const [topBarLoaded, setTopBarLoaded] = useState(false);
+  const {
+    classId: urlClassId,
+    yearId: scopeYearId,
+    selectedClass,
+    session,
+    loading: scopeLoading,
+    leaveSafely,
+  } = useExamScope();
+  const urlYearId = scopeYearId ?? "";
 
   const [bundle, setBundle] = useState<LoadedBundle | null>(null);
   const [bundleLoading, setBundleLoading] = useState(false);
@@ -87,43 +62,17 @@ function AdminResultMasterContent() {
 
   const [activeTab, setActiveTab] = useState<TabKey>("basic");
 
-  // --- Load classes + academic years once ---
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const supabase = createClient();
-      const [classesRes, yearsRes] = await Promise.all([
-        supabase
-          .from("classes")
-          .select("*, streams:stream_id(name)")
-          .order("sort_order", { ascending: true }),
-        supabase
-          .from("academic_years")
-          .select("*")
-          .order("start_date", { ascending: false }),
-      ]);
-      if (cancelled) return;
-      setClasses((classesRes.data as ClassOption[] | null) ?? []);
-      setYears((yearsRes.data as AcademicYear[] | null) ?? []);
-      setTopBarLoaded(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Default year → is_current once years are loaded and URL has no year.
-  useEffect(() => {
-    if (!topBarLoaded || urlYearId) return;
-    const current = years.find((y) => y.is_current);
-    if (!current) return;
-    setUrlYearId(current.id);
-  }, [topBarLoaded, urlYearId, years, setUrlYearId]);
-
   // --- Load the master bundle whenever both params are present ---
+  const latestLoad = useRef(0);
+  // A save that finishes after the class was changed must not put the last
+  // class's rules under this one's name.
+  const shownScope = useRef("");
   const loadBundle = useCallback(async () => {
+    if (shownScope.current !== `${urlClassId}|${urlYearId}`) return;
+    const load = ++latestLoad.current;
     if (!urlClassId || !urlYearId) {
       setBundle(null);
+      setBundleLoading(false);
       return;
     }
     setBundleLoading(true);
@@ -135,6 +84,7 @@ function AdminResultMasterContent() {
         ),
         adminFetch("/api/grade-scales"),
       ]);
+      if (load !== latestLoad.current) return;
       if (!masterRes.ok) {
         const body = await masterRes.json().catch(() => ({}));
         toast.error(body.error ?? "Failed to load result master");
@@ -158,6 +108,7 @@ function AdminResultMasterContent() {
           (s) => s.scope === "scholastic"
         );
       }
+      if (load !== latestLoad.current) return;
       setBundle({
         master: masterBody.master,
         subjects: masterBody.subjects ?? [],
@@ -165,18 +116,14 @@ function AdminResultMasterContent() {
         grade_scales: gradeScales,
       });
     } finally {
-      setBundleLoading(false);
+      if (load === latestLoad.current) setBundleLoading(false);
     }
   }, [urlClassId, urlYearId]);
 
   useEffect(() => {
+    shownScope.current = `${urlClassId}|${urlYearId}`;
     loadBundle();
-  }, [loadBundle]);
-
-  const setSelector = (key: "class_id" | "academic_year_id", value: string) => {
-    if (key === "class_id") setUrlClassId(value);
-    else setUrlYearId(value);
-  };
+  }, [loadBundle, urlClassId, urlYearId]);
 
   const handleCreateMaster = async () => {
     if (!urlClassId || !urlYearId) return;
@@ -220,104 +167,34 @@ function AdminResultMasterContent() {
   };
 
   // --- Derived labels ---
-  const selectedClass = classes.find((c) => c.id === urlClassId) ?? null;
-  const selectedYear = years.find((y) => y.id === urlYearId) ?? null;
   const selectedClassLabel = selectedClass ? formatClassName(selectedClass) : "";
-  const yearLabel = selectedYear?.name ?? "";
-
-  if (!topBarLoaded) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
-  }
+  const yearLabel = session.session?.name ?? "";
 
   return (
     <div className="space-y-6">
-      {/* Top bar */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="font-heading text-2xl font-bold text-navy-900 dark:text-white">
-            Result Master
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">
-            Configure the rules that drive the Report Card PDF for each class
-            and academic year.
-          </p>
-        </div>
-        {bundle?.master && (
-          <Button
-            variant="outline"
-            className="text-red-600 dark:text-red-400 border-red-200 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/30"
-            onClick={() => setDeleteOpen(true)}
-          >
-            <Trash2 className="h-4 w-4 mr-2" />
-            Delete Master
-          </Button>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-w-3xl">
-        <div className="space-y-1">
-          <Label className="text-xs font-medium">Class</Label>
-          <Select
-            value={urlClassId || undefined}
-            items={classes.map((c) => ({
-              value: c.id,
-              label: formatClassName(c),
-            }))}
-            onValueChange={(v) => v && setSelector("class_id", v)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select a class...">
-                {selectedClass ? formatClassName(selectedClass) : null}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              {classes.map((c) => (
-                <SelectItem
-                  key={c.id}
-                  value={c.id}
-                  label={formatClassName(c)}
-                >
-                  {formatClassName(c)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1">
-          <Label className="text-xs font-medium">Academic Year</Label>
-          <Select
-            value={urlYearId || undefined}
-            items={years.map((y) => ({ value: y.id, label: y.name }))}
-            onValueChange={(v) => v && setSelector("academic_year_id", v)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select a year...">
-                {selectedYear ? selectedYear.name : null}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              {years.map((y) => (
-                <SelectItem key={y.id} value={y.id} label={y.name}>
-                  {y.name}
-                  {y.is_current ? " · current" : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+      <ExamPageHeader
+        title="Result Master"
+        description="The rules behind each class's report card: pass marks, subjects, and how much each exam counts."
+        actions={
+          bundle?.master && (
+            <Button
+              variant="outline"
+              className="text-red-600 dark:text-red-400 border-red-200 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/30"
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete Master
+            </Button>
+          )
+        }
+      />
+      <ExamScopeBar />
 
       {/* Body */}
       {!urlClassId || !urlYearId ? (
-        <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 p-10 text-center">
-          <p className="text-gray-500 dark:text-gray-400 text-sm">
-            Select a class and academic year to configure result master.
-          </p>
-        </div>
+        <PickFirst>
+          {scopeLoading ? "Loading…" : "Pick a class to set its result rules."}
+        </PickFirst>
       ) : bundleLoading ? (
         <div className="flex items-center justify-center h-40">
           <Loader2 className="h-6 w-6 animate-spin text-navy-900 dark:text-white" />
@@ -350,7 +227,8 @@ function AdminResultMasterContent() {
       ) : (
         <Tabs
           value={activeTab}
-          onValueChange={(v) => setActiveTab(v as TabKey)}
+          // Only the open tab is mounted, so switching drops its edits.
+          onValueChange={(v) => leaveSafely(() => setActiveTab(v as TabKey))}
         >
           <TabsList>
             <TabsTrigger value="basic">Basic Rules</TabsTrigger>

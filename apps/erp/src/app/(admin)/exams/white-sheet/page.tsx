@@ -1,68 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@nkps/shared/lib/supabase/client";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@nkps/shared/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@nkps/shared/components/ui/select";
 import { Button } from "@nkps/shared/components/ui/button";
-import { Download, FileSpreadsheet, FileText, Loader2 } from "lucide-react";
+import { Download, FileSpreadsheet, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import { saveResponse } from "@nkps/shared/lib/table-export";
-import type { Class, ExamType } from "@nkps/shared/types";
+import {
+  ExamPageHeader,
+  ExamScopeBar,
+  PickFirst,
+} from "@/components/exams/ExamPageHeader";
+import { useExamScope } from "@/components/exams/ExamScope";
 import type { WhiteSheetData } from "@/lib/white-sheet";
 
 export default function AdminWhiteSheetPage() {
-  const [classes, setClasses] = useState<Class[]>([]);
-  const [examTypes, setExamTypes] = useState<ExamType[]>([]);
-  const [classId, setClassId] = useState("");
-  const [examTypeId, setExamTypeId] = useState("");
+  const { classId, examTypeId } = useExamScope();
 
-  const [loading, setLoading] = useState(true);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [downloading, setDownloading] = useState<"pdf" | "csv" | null>(null);
   const [preview, setPreview] = useState<WhiteSheetData | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    async function fetchInitial() {
-      const supabase = createClient();
-      const { data: currentYear } = await supabase
-        .from("academic_years")
-        .select("id")
-        .eq("is_current", true)
-        .single();
-
-      if (currentYear) {
-        const { data: classesData } = await supabase
-          .from("classes")
-          .select("*, streams:stream_id(name)")
-          .eq("academic_year_id", currentYear.id)
-          .order("sort_order", { ascending: true });
-        if (classesData) setClasses(classesData as unknown as Class[]);
-
-        const { data: examTypesData } = await supabase
-          .from("exam_types")
-          .select("*")
-          .eq("academic_year_id", currentYear.id)
-          .order("sort_order", { ascending: true });
-        if (examTypesData) setExamTypes(examTypesData);
-      }
-      setLoading(false);
-    }
-    fetchInitial();
-  }, []);
 
   useEffect(() => {
     if (!classId || !examTypeId) {
@@ -121,88 +84,17 @@ export default function AdminWhiteSheetPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-navy-900 border-t-transparent" />
-      </div>
-    );
-  }
-
   const canAct = Boolean(classId && examTypeId);
   const hasOptional = preview?.subjects.some((s) => s.role === "optional");
   const splitTotals = hasOptional && preview?.meta.show_extra_separately;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-2xl font-bold text-navy-900 dark:text-white">
-          White Sheet
-        </h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Class-wide marks grid for a single exam — subjects across, students
-          down — with totals, percentage, and grade.
-        </p>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <FileText className="h-4 w-4 text-navy-900 dark:text-gold-500" />
-            Pick class and exam
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 block">
-                Class
-              </label>
-              <Select
-                value={classId}
-                onValueChange={(v) => setClassId(v ?? "")}
-                items={classes.map((c) => ({
-                  value: c.id,
-                  label: formatClassName(c),
-                }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select class" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((c) => (
-                    <SelectItem key={c.id} value={c.id} label={formatClassName(c)}>
-                      {formatClassName(c)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 block">
-                Exam
-              </label>
-              <Select
-                value={examTypeId}
-                onValueChange={(v) => setExamTypeId(v ?? "")}
-                items={examTypes.map((e) => ({ value: e.id, label: e.name }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select exam" />
-                </SelectTrigger>
-                <SelectContent>
-                  {examTypes.map((e) => (
-                    <SelectItem key={e.id} value={e.id} label={e.name}>
-                      {e.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="mt-6 flex items-center justify-end gap-2">
+      <ExamPageHeader
+        title="White Sheet"
+        description="Every student's marks for one exam, with totals, percentage and grade."
+        actions={
+          <>
             <Button
               variant="outline"
               onClick={() => handleDownload("csv")}
@@ -226,9 +118,12 @@ export default function AdminWhiteSheetPage() {
               )}
               {downloading === "pdf" ? "Generating…" : "PDF"}
             </Button>
-          </div>
-        </CardContent>
-      </Card>
+          </>
+        }
+      />
+      <ExamScopeBar />
+
+      {!canAct && <PickFirst>Pick a class and an exam to see the sheet.</PickFirst>}
 
       {error ? (
         <Card>

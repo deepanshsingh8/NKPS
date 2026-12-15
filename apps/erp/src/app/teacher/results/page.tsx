@@ -43,6 +43,7 @@ import { toast } from "sonner";
 import { saveResponse } from "@nkps/shared/lib/table-export";
 import { Save, Loader2, Download, Info, FileText } from "lucide-react";
 import { formatClassName } from "@nkps/shared/lib/utils";
+import { examAppliesToClass } from "@/lib/exam-level";
 import { computeGrade, type GradeBand } from "@/lib/grading";
 import { MarksImportDialog } from "@/components/MarksImportDialog";
 import type { Class, Subject, ExamType } from "@nkps/shared/types";
@@ -112,6 +113,11 @@ export default function TeacherResultsPage() {
     Record<string, string | null>
   >({});
   const [remarks, setRemarks] = useState<Record<string, string>>({});
+  // Remarks as last read from the server; null until they have loaded. Save
+  // sends only what differs, because an empty remark sent is a remark deleted.
+  const [savedRemarks, setSavedRemarks] = useState<Record<string, string> | null>(
+    null
+  );
   const [remarksLoading, setRemarksLoading] = useState(false);
   // AI-drafted remarks. `draftedFor` holds the evidence each draft used, shown
   // under the textarea so the teacher can check the sentence is about THIS
@@ -132,6 +138,21 @@ export default function TeacherResultsPage() {
     () => classes.find((c) => c.id === selectedClassId) ?? null,
     [classes, selectedClassId]
   );
+
+  // Schools name exams the same at every level ("Half Yearly" for I–V and for
+  // VI–VIII), so offer only the ones this class sits.
+  const classExams = useMemo(() => {
+    const cls = classes.find((c) => c.id === selectedClassId);
+    return cls
+      ? examTypes.filter((et) => examAppliesToClass(et.class_level ?? "all", cls.name))
+      : examTypes;
+  }, [classes, examTypes, selectedClassId]);
+  const examDoesNotFit =
+    examTypes.some((et) => et.id === selectedExamTypeId) &&
+    !classExams.some((et) => et.id === selectedExamTypeId);
+  useEffect(() => {
+    if (examDoesNotFit) setSelectedExamTypeId("");
+  }, [examDoesNotFit, setSelectedExamTypeId]);
 
   // Fetch teacher's assigned classes
   useEffect(() => {
@@ -190,6 +211,11 @@ export default function TeacherResultsPage() {
         .single();
 
       if (currentYear) {
+        // Exams here are this session's, so last session's classes (same
+        // names, no matching exam) would only be traps.
+        setClasses((list) =>
+          list.filter((c) => c.academic_year_id === currentYear.id)
+        );
         const { data: examTypesData } = await supabase
           .from("exam_types")
           .select("*")
@@ -349,9 +375,17 @@ export default function TeacherResultsPage() {
       }))
     );
 
-    // Get max_marks from exam type
+    // What this class's paper is out of: its own maximum, else the exam's.
     const examType = examTypes.find((et) => et.id === selectedExamTypeId);
-    if (examType) setMaxMarks(examType.max_marks);
+    const { data: config } = await supabase
+      .from("class_exam_configs")
+      .select("max_marks_override")
+      .eq("class_id", selectedClassId)
+      .eq("exam_type_id", selectedExamTypeId)
+      .maybeSingle();
+    if (examType) {
+      setMaxMarks(Number(config?.max_marks_override ?? examType.max_marks));
+    }
 
     setLoadingStudents(false);
   }, [selectedClassId, selectedSubjectId, selectedExamTypeId, examTypes]);
@@ -366,17 +400,24 @@ export default function TeacherResultsPage() {
   useEffect(() => {
     if (!isClassTeacher || !selectedClassId || !selectedExamTypeId) {
       setRemarks({});
+      setSavedRemarks(null);
       return;
     }
 
     let cancelled = false;
     async function fetchRemarks() {
+      setSavedRemarks(null);
       setRemarksLoading(true);
       try {
         const res = await fetch(
           `/api/results/remarks?class_id=${selectedClassId}&exam_type_id=${selectedExamTypeId}`
         );
-        if (!res.ok) return;
+        if (cancelled) return;
+        if (!res.ok) {
+          setRemarks({});
+          toast.error("Could not load saved remarks, so remarks can't be saved yet. Refresh to try again.");
+          return;
+        }
         const data = await res.json();
         if (cancelled) return;
         const map: Record<string, string> = {};
@@ -384,6 +425,7 @@ export default function TeacherResultsPage() {
           map[r.student_id] = r.remark;
         }
         setRemarks(map);
+        setSavedRemarks(map);
       } finally {
         if (!cancelled) setRemarksLoading(false);
       }
@@ -481,7 +523,19 @@ export default function TeacherResultsPage() {
         marks_obtained: Number(e.marks_obtained),
       }));
 
-    if (entries.length === 0 && !isClassTeacher) {
+    const remarkEntries =
+      isClassTeacher && savedRemarks
+        ? students
+            .map((s) => ({
+              student_id: s.student_id,
+              remark: remarks[s.student_id] ?? "",
+            }))
+            .filter(
+              (r) => r.remark.trim() !== (savedRemarks[r.student_id] ?? "").trim()
+            )
+        : [];
+
+    if (entries.length === 0 && remarkEntries.length === 0) {
       toast.error("Please enter marks for at least one student");
       return;
     }
@@ -519,11 +573,7 @@ export default function TeacherResultsPage() {
       );
     }
 
-    if (isClassTeacher) {
-      const remarkEntries = students.map((s) => ({
-        student_id: s.student_id,
-        remark: remarks[s.student_id] ?? "",
-      }));
+    if (remarkEntries.length > 0) {
       requests.push(
         fetch("/api/results/remarks", {
           method: "POST",
@@ -554,6 +604,7 @@ export default function TeacherResultsPage() {
 
       const marksResult = results.find((r) => r.kind === "marks");
       const remarksResult = results.find((r) => r.kind === "remarks");
+      if (remarksResult?.ok) setSavedRemarks(remarks);
       const parts: string[] = [];
       if (marksResult?.ok) {
         parts.push(
@@ -728,16 +779,16 @@ export default function TeacherResultsPage() {
               </label>
               <Select
                 value={selectedExamTypeId}
-                items={examTypes.map((et) => ({ value: et.id, label: `${et.name} (Max: ${et.max_marks})` }))}
+                items={classExams.map((et) => ({ value: et.id, label: et.name }))}
                 onValueChange={(val) => val && setSelectedExamTypeId(val)}
               >
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Select exam" />
                 </SelectTrigger>
                 <SelectContent>
-                  {examTypes.map((et) => (
-                    <SelectItem key={et.id} value={et.id} label={`${et.name} (Max: ${et.max_marks})`}>
-                      {et.name} (Max: {et.max_marks})
+                  {classExams.map((et) => (
+                    <SelectItem key={et.id} value={et.id} label={et.name}>
+                      {et.name}
                     </SelectItem>
                   ))}
                 </SelectContent>

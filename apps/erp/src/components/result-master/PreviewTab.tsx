@@ -1,5 +1,6 @@
 "use client";
 
+import { YEAR_ROSTER_STATUSES } from "@/lib/class-roster";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { adminFetch } from "@nkps/shared/lib/admin-api";
@@ -114,7 +115,7 @@ export function PreviewTab({
         )
         .eq("class_id", classId)
         .eq("academic_year_id", academicYearId)
-        .eq("status", "active")
+        .in("status", YEAR_ROSTER_STATUSES)
         .order("roll_number", { ascending: true });
       if (cancelled) return;
       if (error) {

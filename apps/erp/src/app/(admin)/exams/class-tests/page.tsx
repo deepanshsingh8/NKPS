@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { useUrlState } from "@nkps/shared/lib/hooks/use-url-state";
 import {
@@ -31,8 +31,6 @@ import {
   type TableColumns,
 } from "@nkps/shared/components/ui/data-table";
 import { TableExportButton } from "@nkps/shared/components/ui/table-export-button";
-import { AcademicSessionPicker } from "@nkps/shared/components/AcademicSessionPicker";
-import { useAcademicSession } from "@nkps/shared/lib/hooks/use-academic-session";
 import {
   Dialog,
   DialogClose,
@@ -59,7 +57,14 @@ import {
 import { toast } from "sonner";
 import { formatClassName } from "@nkps/shared/lib/utils";
 import { computeGrade, type GradeBand } from "@/lib/grading";
-import type { Class, Subject } from "@nkps/shared/types";
+import {
+  ExamPageHeader,
+  ExamScopeBar,
+  PickFirst,
+  ScopeField,
+} from "@/components/exams/ExamPageHeader";
+import { useExamScope, useUnsavedChanges } from "@/components/exams/ExamScope";
+import type { Subject } from "@nkps/shared/types";
 import { gradeChip } from "@/lib/grades";
 
 interface ClassTest {
@@ -95,15 +100,17 @@ function formatDateShort(iso: string | null): string {
 
 
 export default function AdminClassTestsPage() {
-  const [classes, setClasses] = useState<Class[]>([]);
+  const {
+    classId: selectedClassId,
+    classes,
+    leaveSafely,
+  } = useExamScope();
   const [subjectsByClass, setSubjectsByClass] = useState<Record<string, Subject[]>>({});
   const [tests, setTests] = useState<ClassTest[]>([]);
 
   // Filter state lives in the URL so back-navigation restores it (UX-1).
-  const [selectedClassId, setSelectedClassId] = useUrlState("class_id");
-  const [selectedSubjectId, setSelectedSubjectId] = useUrlState("subject_id");
+  const [subjectFilter, setSelectedSubjectId] = useUrlState("subject_id");
 
-  const [loading, setLoading] = useState(true);
   const [loadingTests, setLoadingTests] = useState(false);
 
   const [mode, setMode] = useState<"list" | "entry">("list");
@@ -129,46 +136,51 @@ export default function AdminClassTestsPage() {
   const [gradeBands, setGradeBands] = useState<GradeBand[]>([]);
   const [loadingEntry, setLoadingEntry] = useState(false);
   const [savingMarks, setSavingMarks] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+  useUnsavedChanges(unsaved);
 
-  const session = useAcademicSession();
-  const sessionId = session.sessionId;
-
-  // Bootstrap: all classes + session exam types + all subjects per class.
-  // Classes are year-scoped, so this follows the session picker.
+  // Subjects for the session's classes. Asked for by class rather than all at
+  // once: the table keeps every past year and would outgrow one page.
   useEffect(() => {
-    async function bootstrap() {
+    if (classes.length === 0) return;
+    let cancelled = false;
+    async function loadSubjects() {
       const supabase = createClient();
-      let yearQuery = supabase.from("academic_years").select("id");
-      yearQuery = sessionId
-        ? yearQuery.eq("id", sessionId)
-        : yearQuery.eq("is_current", true);
-      const { data: currentYear } = await yearQuery.maybeSingle();
-
-      if (currentYear?.id) {
-        const { data: cls } = await supabase
-          .from("classes")
-          .select("id, name, section, academic_year_id, sort_order, streams:stream_id(name)")
-          .eq("academic_year_id", currentYear.id)
-          .order("sort_order", { ascending: true });
-        setClasses((cls ?? []) as unknown as Class[]);
-
-        const { data: classSubjects } = await supabase
-          .from("class_subjects")
-          .select("class_id, subjects(id, name, code, is_active)");
-        const byClass: Record<string, Subject[]> = {};
-        for (const cs of classSubjects ?? []) {
-          const cid = cs.class_id as string;
-          const sub = cs.subjects as unknown as Subject;
-          if (!sub) continue;
-          if (!byClass[cid]) byClass[cid] = [];
-          if (!byClass[cid].some((s) => s.id === sub.id)) byClass[cid].push(sub);
-        }
-        setSubjectsByClass(byClass);
+      const { data: classSubjects } = await supabase
+        .from("class_subjects")
+        .select("class_id, subjects(id, name, code, is_active)")
+        .in(
+          "class_id",
+          classes.map((c) => c.id)
+        );
+      if (cancelled) return;
+      const byClass: Record<string, Subject[]> = {};
+      for (const cs of classSubjects ?? []) {
+        const cid = cs.class_id as string;
+        const sub = cs.subjects as unknown as Subject;
+        if (!sub) continue;
+        if (!byClass[cid]) byClass[cid] = [];
+        if (!byClass[cid].some((s) => s.id === sub.id)) byClass[cid].push(sub);
       }
-      setLoading(false);
+      setSubjectsByClass(byClass);
     }
-    bootstrap();
-  }, [sessionId]);
+    loadSubjects();
+    return () => {
+      cancelled = true;
+    };
+  }, [classes]);
+
+  // A subject the class doesn't have is no filter at all, so moving to another
+  // class never shows an empty list because of the last one's subject.
+  const subjectsForActiveClass = useMemo(
+    () => subjectsByClass[selectedClassId] ?? [],
+    [subjectsByClass, selectedClassId]
+  );
+  const selectedSubjectId = subjectsForActiveClass.some(
+    (s) => s.id === subjectFilter
+  )
+    ? subjectFilter
+    : "";
 
   // Grade bands for the selected class.
   useEffect(() => {
@@ -207,9 +219,17 @@ export default function AdminClassTestsPage() {
     fetch();
   }, [selectedClassId]);
 
+  const latestLoad = useRef(0);
+  // An action's refresh can fire after the class was changed; ignore it then.
+  const shownScope = useRef("");
   const fetchTests = useCallback(async () => {
+    if (shownScope.current !== `${selectedClassId}|${selectedSubjectId}`) {
+      return;
+    }
+    const load = ++latestLoad.current;
     if (!selectedClassId) {
       setTests([]);
+      setLoadingTests(false);
       return;
     }
     setLoadingTests(true);
@@ -218,19 +238,21 @@ export default function AdminClassTestsPage() {
       if (selectedSubjectId) q.set("subject_id", selectedSubjectId);
       const res = await fetch(`/api/class-tests?${q.toString()}`);
       const data = await res.json();
+      if (load !== latestLoad.current) return;
       if (!res.ok) {
         toast.error(data.error ?? "Failed to load class tests");
         return;
       }
       setTests((data.data ?? []) as ClassTest[]);
     } finally {
-      setLoadingTests(false);
+      if (load === latestLoad.current) setLoadingTests(false);
     }
   }, [selectedClassId, selectedSubjectId]);
 
   useEffect(() => {
+    shownScope.current = `${selectedClassId}|${selectedSubjectId}`;
     fetchTests();
-  }, [fetchTests]);
+  }, [fetchTests, selectedClassId, selectedSubjectId]);
 
   function openCreateDialog() {
     setEditingTest(null);
@@ -402,6 +424,7 @@ export default function AdminClassTestsPage() {
 
   function handleMarksChange(studentId: string, value: string) {
     const numVal = value === "" ? "" : Number(value);
+    setUnsaved(true);
     setMarksEntries((prev) =>
       prev.map((e) =>
         e.student_id === studentId ? { ...e, marks_obtained: numVal } : e
@@ -440,13 +463,12 @@ export default function AdminClassTestsPage() {
         toast.error(data.error ?? "Failed to save marks");
         return;
       }
+      setUnsaved(false);
       toast.success(`Saved ${data.saved ?? 0} · cleared ${data.cleared ?? 0}`);
     } finally {
       setSavingMarks(false);
     }
   }
-
-  const subjectsForActiveClass = subjectsByClass[selectedClassId] ?? [];
 
   // Header sort/filter accessors for the tests list — mirror what the
   // matching cell renders. The marks-entry grid below stays in roll order.
@@ -479,14 +501,6 @@ export default function AdminClassTestsPage() {
 
   const testTable = useTableControls({ rows: tests, columns: testColumns });
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
-  }
-
   const subjectsForForm = subjectsByClass[form.class_id] ?? [];
 
   if (mode === "entry" && activeTest) {
@@ -498,10 +512,13 @@ export default function AdminClassTestsPage() {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => {
-                setMode("list");
-                setActiveTest(null);
-              }}
+              onClick={() =>
+                leaveSafely(() => {
+                  setUnsaved(false);
+                  setMode("list");
+                  setActiveTest(null);
+                })
+              }
             >
               <ArrowLeft className="h-4 w-4 mr-1.5" />
               Back
@@ -632,85 +649,44 @@ export default function AdminClassTestsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-bold text-navy-900 dark:text-white">
-            Class Tests
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">
-            Oversight of class-wise unit tests and formative assessments across
-            all subjects.
-          </p>
-        </div>
-        <AcademicSessionPicker state={session} />
-      </div>
+      <ExamPageHeader
+        title="Class Tests"
+        description="Every teacher's unit tests for a class, with their marks."
+      />
+      <ExamScopeBar>
+        <ScopeField label="Subject">
+          <Select
+            value={selectedSubjectId}
+            items={[
+              { value: "", label: "All subjects" },
+              ...subjectsForActiveClass.map((s) => ({
+                value: s.id,
+                label: s.name,
+              })),
+            ]}
+            onValueChange={(v) => setSelectedSubjectId(v ?? "")}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="All subjects" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="" label="All subjects">
+                All subjects
+              </SelectItem>
+              {subjectsForActiveClass.map((s) => (
+                <SelectItem key={s.id} value={s.id} label={s.name}>
+                  {s.name}
+                  {s.code ? ` (${s.code})` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </ScopeField>
+      </ExamScopeBar>
 
-      <Card className="bg-white dark:bg-card rounded-2xl">
-        <CardContent className="pt-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-navy-900 dark:text-white">
-                Class
-              </label>
-              <Select
-                value={selectedClassId}
-                items={classes.map((cls) => ({
-                  value: cls.id,
-                  label: formatClassName(cls),
-                }))}
-                onValueChange={(v) => {
-                  if (v) {
-                    setSelectedClassId(v);
-                    setSelectedSubjectId("");
-                  }
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select class" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((cls) => (
-                    <SelectItem key={cls.id} value={cls.id} label={formatClassName(cls)}>
-                      {formatClassName(cls)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-navy-900 dark:text-white">
-                Subject (optional filter)
-              </label>
-              <Select
-                value={selectedSubjectId}
-                items={[
-                  { value: "", label: "All subjects" },
-                  ...subjectsForActiveClass.map((s) => ({
-                    value: s.id,
-                    label: s.name,
-                  })),
-                ]}
-                onValueChange={(v) => setSelectedSubjectId(v ?? "")}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="All subjects" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="" label="All subjects">
-                    All subjects
-                  </SelectItem>
-                  {subjectsForActiveClass.map((s) => (
-                    <SelectItem key={s.id} value={s.id} label={s.name}>
-                      {s.name}
-                      {s.code ? ` (${s.code})` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {!selectedClassId && (
+        <PickFirst>Pick a class to see its tests.</PickFirst>
+      )}
 
       {selectedClassId && (
         <Card className="bg-white dark:bg-card rounded-2xl">

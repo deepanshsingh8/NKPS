@@ -1,21 +1,13 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
-import { useUrlState } from "@nkps/shared/lib/hooks/use-url-state";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@nkps/shared/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@nkps/shared/components/ui/select";
 import {
   Table,
   TableBody,
@@ -25,13 +17,16 @@ import {
   TableRow,
 } from "@nkps/shared/components/ui/table";
 import { Badge } from "@nkps/shared/components/ui/badge";
-import { AcademicSessionPicker } from "@nkps/shared/components/AcademicSessionPicker";
-import { useAcademicSession } from "@nkps/shared/lib/hooks/use-academic-session";
 import { BarChart3, TrendingUp, Users, Award, Pencil } from "lucide-react";
 import Link from "next/link";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import { computeGrade, type GradeBand } from "@/lib/grading";
-import type { Class, ExamType } from "@nkps/shared/types";
+import {
+  ExamPageHeader,
+  ExamScopeBar,
+  PickFirst,
+} from "@/components/exams/ExamPageHeader";
+import { useExamScope } from "@/components/exams/ExamScope";
+import { useCanOpen } from "@/components/exams/useCanOpen";
 import { HistoricalResultsImportDialog } from "@/components/HistoricalResultsImportDialog";
 import { gradeChip } from "@/lib/grades";
 
@@ -56,63 +51,21 @@ interface ClassSummary {
 
 
 export default function AdminResultsPage() {
-  const [classes, setClasses] = useState<Class[]>([]);
-  const [examTypes, setExamTypes] = useState<ExamType[]>([]);
-  // Filter state lives in the URL so back-navigation restores it (UX-1).
-  const [selectedClassId, setSelectedClassId] = useUrlState("class_id");
+  const {
+    classId: selectedClassId,
+    examTypeId: selectedExamTypeId,
+    hrefWithScope,
+  } = useExamScope();
+  const canOpen = useCanOpen();
   const [gradeBands, setGradeBands] = useState<GradeBand[]>([]);
   const getGradeFromPct = (pct: number) =>
     computeGrade(pct, gradeBands) ?? "";
-  const [selectedExamTypeId, setSelectedExamTypeId] = useUrlState("exam_type_id");
 
   const [summary, setSummary] = useState<ClassSummary | null>(null);
   const [subjectBreakdown, setSubjectBreakdown] = useState<SubjectBreakdown[]>(
     []
   );
-  const [loading, setLoading] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
-
-  // Fetch classes and exam types
-const session = useAcademicSession();
-  const sessionId = session.sessionId;
-
-    useEffect(() => {
-    async function fetchInitial() {
-      const supabase = createClient();
-
-      // Current academic year
-      // Classes and exam types are both year-scoped, so the results screen
-      // follows the session picker — that is what makes a previous year's
-      // marks reachable at all.
-      let yearQuery = supabase.from("academic_years").select("id");
-      yearQuery = sessionId
-        ? yearQuery.eq("id", sessionId)
-        : yearQuery.eq("is_current", true);
-      const { data: currentYear } = await yearQuery.maybeSingle();
-
-      if (currentYear) {
-        const { data: classesData } = await supabase
-          .from("classes")
-          .select("*, streams:stream_id(name)")
-          .eq("academic_year_id", currentYear.id)
-          .order("sort_order", { ascending: true });
-
-        if (classesData) setClasses(classesData);
-
-        const { data: examTypesData } = await supabase
-          .from("exam_types")
-          .select("*")
-          .eq("academic_year_id", currentYear.id)
-          .order("sort_order", { ascending: true });
-
-        if (examTypesData) setExamTypes(examTypesData);
-      }
-
-      setLoading(false);
-    }
-
-    fetchInitial();
-  }, [sessionId]);
 
   // Load the grade scale (override → default scholastic) for the selected
   // class so admin dashboards grade the same way report cards do.
@@ -158,10 +111,13 @@ const session = useAcademicSession();
   }, [selectedClassId]);
 
   // Fetch results data when class and exam type are selected
+  const latestLoad = useRef(0);
   const fetchResultsData = useCallback(async () => {
+    const load = ++latestLoad.current;
     if (!selectedClassId || !selectedExamTypeId) {
       setSummary(null);
       setSubjectBreakdown([]);
+      setLoadingData(false);
       return;
     }
 
@@ -176,6 +132,7 @@ const session = useAcademicSession();
       )
       .eq("class_id", selectedClassId)
       .eq("exam_type_id", selectedExamTypeId);
+    if (load !== latestLoad.current) return;
 
     if (!results || results.length === 0) {
       setSummary(null);
@@ -281,6 +238,7 @@ const session = useAcademicSession();
         .from("students")
         .select("id, full_name")
         .in("id", topIds);
+      if (load !== latestLoad.current) return;
 
       const nameMap = new Map<string, string>();
       for (const p of studentRecords ?? []) {
@@ -309,90 +267,31 @@ const session = useAcademicSession();
     fetchResultsData();
   }, [fetchResultsData]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-navy-900 dark:border-white border-t-transparent" />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="font-heading text-2xl font-bold text-navy-900 dark:text-white">
-            Results Overview
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">
-            View class-wise performance summary and subject breakdown.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <AcademicSessionPicker state={session} />
-          <HistoricalResultsImportDialog />
-          <Link
-            href={
-              selectedClassId && selectedExamTypeId
-                ? `/exams/results/edit?class_id=${encodeURIComponent(selectedClassId)}&exam_type_id=${encodeURIComponent(selectedExamTypeId)}`
-                : "/exams/results/edit"
-            }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-input bg-white dark:bg-card px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-900/40 transition-colors"
-          >
-            <Pencil className="h-4 w-4" />
-            Edit student results
-          </Link>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <Card className="bg-white dark:bg-card rounded-2xl">
-        <CardContent className="pt-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-navy-900 dark:text-white">Class</label>
-              <Select
-                value={selectedClassId}
-                items={classes.map((cls) => ({ value: cls.id, label: formatClassName(cls) }))}
-                onValueChange={(val) => val && setSelectedClassId(val)}
+      <ExamPageHeader
+        title="Results"
+        description="How a class did in an exam: averages, pass rate, top students and each subject."
+        actions={
+          <>
+            <HistoricalResultsImportDialog />
+            {canOpen("/exams/results/edit") && (
+              <Link
+                href={hrefWithScope("/exams/results/edit")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-input bg-white dark:bg-card px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-900/40 transition-colors"
               >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select class" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((cls) => (
-                    <SelectItem key={cls.id} value={cls.id} label={formatClassName(cls)}>
-                      {formatClassName(cls)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+                <Pencil className="h-4 w-4" />
+                Edit student marks
+              </Link>
+            )}
+          </>
+        }
+      />
+      <ExamScopeBar />
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-navy-900 dark:text-white">
-                Exam Type
-              </label>
-              <Select
-                value={selectedExamTypeId}
-                items={examTypes.map((et) => ({ value: et.id, label: et.name }))}
-                onValueChange={(val) => val && setSelectedExamTypeId(val)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select exam type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {examTypes.map((et) => (
-                    <SelectItem key={et.id} value={et.id} label={et.name}>
-                      {et.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {!(selectedClassId && selectedExamTypeId) && (
+        <PickFirst>Pick a class and an exam to see its results.</PickFirst>
+      )}
 
       {/* Loading / Empty state */}
       {loadingData && (

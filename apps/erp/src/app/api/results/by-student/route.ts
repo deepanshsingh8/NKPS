@@ -4,6 +4,12 @@ import { z } from "zod";
 import { verifyAdminOrEditorWithUser } from "@nkps/shared/lib/verify-admin";
 import { computeGrade, resolveGradeScaleForClass } from "@/lib/grading";
 import { examAppliesToClass } from "@/lib/exam-level";
+import {
+  checkClassTakesSubject,
+  checkMarksUnlocked,
+  checkStudentsInClass,
+  loadExamTarget,
+} from "@/lib/marks-entry";
 import type { ExamClassLevel } from "@nkps/shared/types";
 
 // Per-student results editor (admin / editor with `results` feature).
@@ -291,6 +297,23 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // A class can have its own maximum for an exam (Result Master → Weightage).
+  // New marks are saved against it, so the boxes must show it.
+  const maxOverride = new Map<string, number>();
+  if (classIds.length > 0) {
+    const { data: configs, error: configsErr } = await admin
+      .from("class_exam_configs")
+      .select("class_id, exam_type_id, max_marks_override")
+      .in("class_id", classIds)
+      .not("max_marks_override", "is", null);
+    if (configsErr) {
+      return dbErrorResponse(configsErr, "results/by-student exam configs");
+    }
+    for (const c of configs ?? []) {
+      maxOverride.set(`${c.class_id}|${c.exam_type_id}`, Number(c.max_marks_override));
+    }
+  }
+
   return NextResponse.json({
     data: {
       student: {
@@ -310,6 +333,8 @@ export async function GET(request: NextRequest) {
         : null,
       exams: exams.map((e) => ({
         ...e,
+        exam_max_marks:
+          maxOverride.get(`${e.class_id}|${e.exam_type_id}`) ?? e.exam_max_marks,
         subjects: resultsByExam.get(e.exam_type_id) ?? [],
         subject_roster: subjectRosterByClass.get(e.class_id) ?? [],
       })),
@@ -333,7 +358,7 @@ export async function POST(request: NextRequest) {
   if (!auth) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const { admin, user } = auth;
+  const { admin, user, role } = auth;
 
   const body = await request.json();
   const parsed = upsertSchema.safeParse(body);
@@ -345,30 +370,24 @@ export async function POST(request: NextRequest) {
   }
   const { student_id, class_id, subject_id, exam_type_id, marks_obtained } = parsed.data;
 
-  const { data: examType } = await admin
-    .from("exam_types")
-    .select("max_marks")
-    .eq("id", exam_type_id)
-    .maybeSingle();
-  if (!examType) {
-    return NextResponse.json({ error: "Exam type not found" }, { status: 404 });
-  }
-  const maxMarks = Number(examType.max_marks);
-  if (marks_obtained > maxMarks) {
-    return NextResponse.json(
-      { error: `Marks must be between 0 and ${maxMarks}` },
-      { status: 400 }
-    );
-  }
-
-  // If the row already exists and is published, refuse — admin must unlock first.
-  const { data: existing } = await admin
+  const { data: existing, error: existingErr } = await admin
     .from("results")
-    .select("id, is_published")
+    .select("id, is_published, max_marks, class_id")
     .eq("student_id", student_id)
     .eq("subject_id", subject_id)
     .eq("exam_type_id", exam_type_id)
     .maybeSingle();
+  if (existingErr) {
+    return dbErrorResponse(existingErr, "results/by-student existing row");
+  }
+  if (existing && existing.class_id !== class_id) {
+    return NextResponse.json(
+      { error: "This mark is recorded under a different class. Refresh the page and try again." },
+      { status: 409 }
+    );
+  }
+
+  // If the row already exists and is published, refuse — admin must unlock first.
   if (existing?.is_published) {
     return NextResponse.json(
       {
@@ -378,6 +397,37 @@ export async function POST(request: NextRequest) {
       },
       { status: 409 }
     );
+  }
+
+  const exam = await loadExamTarget(admin, class_id, exam_type_id);
+  if (!exam.ok) {
+    return NextResponse.json({ error: exam.error }, { status: exam.status });
+  }
+  // Correcting a mark keeps what that paper was out of. Imported papers have
+  // their own maximum, and rewriting it would change the percentage.
+  const maxMarks = existing ? Number(existing.max_marks) : exam.maxMarks;
+  if (marks_obtained > maxMarks) {
+    return NextResponse.json(
+      { error: `Marks must be between 0 and ${maxMarks}` },
+      { status: 400 }
+    );
+  }
+
+  const problem =
+    // A subject dropped from the class later must not freeze its old marks.
+    (existing ? null : await checkClassTakesSubject(admin, class_id, subject_id)) ??
+    (await checkStudentsInClass(admin, class_id, [student_id])) ??
+    (await checkMarksUnlocked(
+      { ok: true, userId: user.id, kind: role, teacherId: null, admin },
+      {
+        classId: class_id,
+        examTypeId: exam_type_id,
+        academicYearId: exam.academicYearId,
+        studentIds: [student_id],
+      }
+    ));
+  if (problem) {
+    return NextResponse.json({ error: problem.error }, { status: problem.status });
   }
 
   const scale = await resolveGradeScaleForClass(admin, class_id, "scholastic");
@@ -415,7 +465,7 @@ export async function DELETE(request: NextRequest) {
   if (!auth) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const { admin } = auth;
+  const { admin, user, role } = auth;
 
   const id = request.nextUrl.searchParams.get("id");
   if (!id) {
@@ -424,7 +474,7 @@ export async function DELETE(request: NextRequest) {
 
   const { data: existing } = await admin
     .from("results")
-    .select("id, is_published")
+    .select("id, is_published, student_id, class_id, exam_type_id, exam_types(academic_year_id)")
     .eq("id", id)
     .maybeSingle();
   if (!existing) {
@@ -438,6 +488,22 @@ export async function DELETE(request: NextRequest) {
       },
       { status: 409 }
     );
+  }
+
+  const examYear = existing.exam_types as unknown as {
+    academic_year_id: string;
+  };
+  const locked = await checkMarksUnlocked(
+    { ok: true, userId: user.id, kind: role, teacherId: null, admin },
+    {
+      classId: existing.class_id as string,
+      examTypeId: existing.exam_type_id as string,
+      academicYearId: examYear.academic_year_id,
+      studentIds: [existing.student_id as string],
+    }
+  );
+  if (locked) {
+    return NextResponse.json({ error: locked.error }, { status: locked.status });
   }
 
   const { error } = await admin.from("results").delete().eq("id", id);
@@ -527,13 +593,15 @@ export async function PATCH(request: NextRequest) {
   const affected = updated?.length ?? 0;
 
   if (affected > 0 && classId && examTypeId) {
-    await admin.from("publish_events").insert({
+    const { error: auditErr } = await admin.from("publish_events").insert({
       event_type: "unpublish_results",
       class_id: classId,
       exam_type_id: examTypeId,
       actor_id: user.id,
       note: `${scopeNote} — ${affected} row${affected === 1 ? "" : "s"}`,
     });
+    // Already done at this point; only the history entry is missing.
+    if (auditErr) console.error("[results.by-student] publish_events:", auditErr);
   }
 
   return NextResponse.json({ success: true, affected });

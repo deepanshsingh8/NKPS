@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { Button } from "@nkps/shared/components/ui/button";
-import { useAcademicSession } from "@nkps/shared/lib/hooks/use-academic-session";
+import { useExamScope } from "@/components/exams/ExamScope";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
 import {
@@ -46,7 +46,8 @@ import {
   Layers,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { adminApi } from "@nkps/shared/lib/admin-api";
+import { adminApi, fetchRowDependencies } from "@nkps/shared/lib/admin-api";
+import { describeDependencies } from "@nkps/shared/lib/row-dependencies";
 import { cn } from "@nkps/shared/lib/utils";
 import { categoricalSolid } from "@nkps/shared/lib/palette";
 import type {
@@ -187,10 +188,10 @@ export default function AdminExamTypesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  // This page's year dropdown IS the shared session selector: backing it with
-  // the same URL-held state means a session chosen here is the session every
+  // This page's year dropdown IS the shared session selector: reading it from
+  // the exam scope means a session chosen here is the session every
   // other admin page shows, instead of two controls that quietly disagree.
-  const session = useAcademicSession();
+  const { session } = useExamScope();
   const selectedYearId = session.sessionId ?? "";
   const setSelectedYearId = session.setSessionId;
   const [selectedLevel, setSelectedLevel] = useState<ExamClassLevel>("all");
@@ -354,17 +355,31 @@ export default function AdminExamTypesPage() {
     setSubmitting(false);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Delete this exam type? This cannot be undone.")) return;
+  const handleDelete = async (exam: ExamType) => {
+    const deps = await fetchRowDependencies("exam_types", exam.id);
+    if (deps && deps.blockingTotal > 0) {
+      toast.error(
+        `"${exam.name}" can't be deleted: it still has ${describeDependencies(deps.blocking)}.`,
+        { duration: 10000 }
+      );
+      return;
+    }
+    const alsoRemoved = deps ? describeDependencies(deps.cascade) : "";
+    if (
+      !confirm(
+        `Delete "${exam.name}"?${alsoRemoved ? `\n\nThis also removes ${alsoRemoved}.` : ""}\n\nThis cannot be undone.`
+      )
+    )
+      return;
 
     const result = await adminApi({
       action: "delete",
       table: "exam_types",
-      match: { column: "id", value: id },
+      match: { column: "id", value: exam.id },
     });
 
     if (!result.success) {
-      toast.error("Failed to delete exam type");
+      toast.error(result.error || "Failed to delete exam type");
       return;
     }
 
@@ -673,7 +688,7 @@ export default function AdminExamTypesPage() {
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        onClick={() => handleDelete(et.id)}
+                        onClick={() => handleDelete(et)}
                         aria-label="Delete exam type"
                         className="text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
                       >

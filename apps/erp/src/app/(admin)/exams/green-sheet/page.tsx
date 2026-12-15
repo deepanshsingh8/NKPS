@@ -1,80 +1,31 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
-import { createClient } from "@nkps/shared/lib/supabase/client";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@nkps/shared/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@nkps/shared/components/ui/select";
 import { Button } from "@nkps/shared/components/ui/button";
-import { Download, FileSpreadsheet, FileText, Loader2 } from "lucide-react";
+import { Download, FileSpreadsheet, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import { saveResponse } from "@nkps/shared/lib/table-export";
-import type { Class } from "@nkps/shared/types";
+import {
+  ExamPageHeader,
+  ExamScopeBar,
+  PickFirst,
+} from "@/components/exams/ExamPageHeader";
+import { useExamScope } from "@/components/exams/ExamScope";
 import type { GreenSheetData } from "@/lib/green-sheet";
 
-interface AcademicYear {
-  id: string;
-  name: string;
-  is_current: boolean;
-}
-
 export default function AdminGreenSheetPage() {
-  const [years, setYears] = useState<AcademicYear[]>([]);
-  const [classes, setClasses] = useState<Class[]>([]);
-  const [yearId, setYearId] = useState("");
-  const [classId, setClassId] = useState("");
+  const { classId, yearId } = useExamScope();
 
-  const [loading, setLoading] = useState(true);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [downloading, setDownloading] = useState<"pdf" | "csv" | null>(null);
   const [preview, setPreview] = useState<GreenSheetData | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    async function fetchYears() {
-      const supabase = createClient();
-      const { data } = await supabase
-        .from("academic_years")
-        .select("id, name, is_current")
-        .order("name", { ascending: false });
-      const rows = (data ?? []) as AcademicYear[];
-      setYears(rows);
-      const current = rows.find((y) => y.is_current) ?? rows[0];
-      if (current) setYearId(current.id);
-      setLoading(false);
-    }
-    fetchYears();
-  }, []);
-
-  useEffect(() => {
-    if (!yearId) {
-      setClasses([]);
-      setClassId("");
-      return;
-    }
-    async function fetchClasses() {
-      const supabase = createClient();
-      const { data } = await supabase
-        .from("classes")
-        .select("*, streams:stream_id(name)")
-        .eq("academic_year_id", yearId)
-        .order("sort_order", { ascending: true });
-      setClasses((data ?? []) as unknown as Class[]);
-      setClassId("");
-    }
-    fetchClasses();
-  }, [yearId]);
 
   useEffect(() => {
     if (!classId || !yearId) {
@@ -84,6 +35,7 @@ export default function AdminGreenSheetPage() {
     }
 
     let cancelled = false;
+    const year = yearId;
     async function load() {
       setLoadingPreview(true);
       setError(null);
@@ -91,7 +43,7 @@ export default function AdminGreenSheetPage() {
         const res = await fetch(
           `/api/green-sheet?class_id=${encodeURIComponent(
             classId
-          )}&academic_year_id=${encodeURIComponent(yearId)}`
+          )}&academic_year_id=${encodeURIComponent(year)}`
         );
         if (cancelled) return;
         if (!res.ok) {
@@ -133,97 +85,15 @@ export default function AdminGreenSheetPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-navy-900 border-t-transparent" />
-      </div>
-    );
-  }
-
   const canAct = Boolean(classId && yearId);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-2xl font-bold text-navy-900 dark:text-white">
-          Green Sheet
-        </h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Consolidated year view — per-exam totals plus weighted final result
-          across all applicable exams for the class.
-        </p>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <FileText className="h-4 w-4 text-green-700 dark:text-green-400" />
-            Pick academic year and class
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 block">
-                Academic Year
-              </label>
-              <Select
-                value={yearId}
-                onValueChange={(v) => setYearId(v ?? "")}
-                items={years.map((y) => ({
-                  value: y.id,
-                  label: `${y.name}${y.is_current ? " (current)" : ""}`,
-                }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select year" />
-                </SelectTrigger>
-                <SelectContent>
-                  {years.map((y) => (
-                    <SelectItem
-                      key={y.id}
-                      value={y.id}
-                      label={`${y.name}${y.is_current ? " (current)" : ""}`}
-                    >
-                      {y.name}
-                      {y.is_current ? " (current)" : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 block">
-                Class
-              </label>
-              <Select
-                value={classId}
-                onValueChange={(v) => setClassId(v ?? "")}
-                disabled={!yearId || classes.length === 0}
-                items={classes.map((c) => ({
-                  value: c.id,
-                  label: formatClassName(c),
-                }))}
-              >
-                <SelectTrigger>
-                  <SelectValue
-                    placeholder={!yearId ? "Pick year first" : "Select class"}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((c) => (
-                    <SelectItem key={c.id} value={c.id} label={formatClassName(c)}>
-                      {formatClassName(c)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="mt-6 flex items-center justify-end gap-2">
+      <ExamPageHeader
+        title="Green Sheet"
+        description="The whole year for a class: every exam's total and the weighted final result."
+        actions={
+          <>
             <Button
               variant="outline"
               onClick={() => handleDownload("csv")}
@@ -247,9 +117,12 @@ export default function AdminGreenSheetPage() {
               )}
               {downloading === "pdf" ? "Generating…" : "PDF"}
             </Button>
-          </div>
-        </CardContent>
-      </Card>
+          </>
+        }
+      />
+      <ExamScopeBar />
+
+      {!canAct && <PickFirst>Pick a class to see its year.</PickFirst>}
 
       {error ? (
         <Card>
