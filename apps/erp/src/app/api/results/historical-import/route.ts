@@ -14,6 +14,7 @@
 //   • Upserts into `results` with onConflict on (student_id, subject_id,
 //     exam_type_id) so re-imports overwrite rather than duplicate.
 
+import { fetchAllRows } from "@nkps/shared/lib/fetch-all-rows";
 import { NextRequest, NextResponse } from "next/server";
 import { dbErrorMessage, dbErrorResponse } from "@nkps/shared/lib/api-errors";
 import { classSortOrder } from "@nkps/shared/lib/constants";
@@ -147,14 +148,21 @@ export async function POST(req: NextRequest) {
         .from("classes")
         .select("id, name, section, stream_id")
         .eq("academic_year_id", academicYearId),
-      admin.from("students").select("id, admission_no"),
+      // Paged: past 1,000 students the rest would be reported as "not found".
+      fetchAllRows<{ id: string; admission_no: string | null }>((from, to) =>
+        admin.from("students").select("id, admission_no").order("id").range(from, to)
+      ),
       admin.from("subjects").select("id, name"),
       admin
         .from("exam_types")
         .select("id, name, max_marks")
         .eq("academic_year_id", academicYearId),
     ]);
-  for (const r of [streamsRes, classesRes, studentsRes, subjectsRes, examTypesRes]) {
+  if (studentsRes.error) {
+    console.error("[results.historical-import] students:", studentsRes.error);
+    return NextResponse.json({ error: "Could not load the student list" }, { status: 500 });
+  }
+  for (const r of [streamsRes, classesRes, subjectsRes, examTypesRes]) {
     if (r.error) {
       return dbErrorResponse(r.error, "results/historical-import load lookups");
     }
@@ -175,7 +183,7 @@ export async function POST(req: NextRequest) {
     classesByKey.set(classKey(c.name, c.section, c.stream_id), c);
   }
   const studentsByAdm = new Map<string, string>();
-  for (const s of studentsRes.data ?? []) {
+  for (const s of studentsRes.data) {
     if (s.admission_no) studentsByAdm.set(String(s.admission_no), s.id as string);
   }
   const subjectsByKey = new Map<string, string>();

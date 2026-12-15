@@ -39,7 +39,6 @@ export const TABLE_FEATURE_KEY: Record<string, FeatureKey> = {
   timetable_templates: "timetable",
   timetable_template_periods: "timetable",
   attendance: "attendance",
-  results: "results",
 };
 
 export const ALLOWED_COLUMNS: Record<string, string[]> = {
@@ -61,7 +60,8 @@ export const ALLOWED_COLUMNS: Record<string, string[]> = {
   // generate route could. group_no/group_label/is_shared are the new columns.
   timetable_periods: ["id", "class_id", "subject_id", "teacher_id", "day_of_week", "period_number", "start_time", "end_time", "room", "is_break", "group_no", "group_label", "is_shared", "created_at"],
   attendance: ["id", "student_id", "class_id", "date", "status", "marked_by", "remarks", "created_at"],
-  results: ["id", "student_id", "class_id", "subject_id", "exam_type_id", "marks_obtained", "max_marks", "grade", "remarks", "entered_by", "created_at"],
+  // `results` is not here on purpose: marks are saved by /api/results/*, which
+  // check the class, subject, student and any finalized marksheet first.
   streams: ["id", "name", "code", "is_active", "sort_order", "created_at", "kind", "class_names"],
   houses: ["id", "name", "code", "colour", "sort_order", "is_active", "created_at", "updated_at"],
   stream_subjects: ["id", "stream_id", "subject_id", "is_mandatory", "requirement_type", "sort_order"],

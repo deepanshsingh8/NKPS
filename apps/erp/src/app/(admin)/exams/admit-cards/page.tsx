@@ -30,6 +30,7 @@ import {
 } from "@nkps/shared/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@nkps/shared/components/ui/tabs";
 import { AdmitCardGenerateTab } from "@/components/AdmitCardGenerateTab";
+import { ExamPageHeader } from "@/components/exams/ExamPageHeader";
 import {
   Plus,
   Pencil,
@@ -253,22 +254,23 @@ export default function AdmitCardsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-2xl font-bold text-navy-900 dark:text-white">
-          Admit Cards
-        </h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Reusable admit card templates + per-student PDF generation. Pick a
-          class and exam in the Generate tab to create admit cards.
-        </p>
-      </div>
+      <ExamPageHeader
+        title="Admit Cards"
+        description="Print cards for a whole class or a few students. How a card looks is set under Templates."
+      />
 
-      <Tabs defaultValue="templates">
+      {/* Printing is the everyday job; templates are set up once. Until one
+          exists there is nothing to print with, so start there instead. */}
+      <Tabs
+        defaultValue={
+          templates.some((t) => t.is_active) ? "generate" : "templates"
+        }
+      >
         <TabsList>
+          <TabsTrigger value="generate">Generate</TabsTrigger>
           <TabsTrigger value="templates">
             Templates ({templates.length})
           </TabsTrigger>
-          <TabsTrigger value="generate">Generate</TabsTrigger>
         </TabsList>
 
         <TabsContent value="templates" className="mt-4 space-y-3">

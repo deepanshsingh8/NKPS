@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import {
   Card,
@@ -36,6 +36,11 @@ import {
   Upload,
 } from "lucide-react";
 import { formatClassName } from "@nkps/shared/lib/utils";
+import {
+  useLeaveSafely,
+  useUnsavedChanges,
+} from "@/components/exams/ExamScope";
+import { examAppliesToClass } from "@/lib/exam-level";
 import type { Class, ExamType } from "@nkps/shared/types";
 import { PtmImportDialog } from "@/components/PtmImportDialog";
 
@@ -69,15 +74,23 @@ function todayLocal(): string {
 
 export function PtmNotesWorkbench({
   scope,
+  classId: sharedClassId,
+  onClassChange,
 }: {
   scope: "teacher" | "admin";
+  /** The admin screens share one class between them and pass it in; a teacher's
+   *  workbench keeps its own. */
+  classId?: string;
+  onClassChange?: (id: string) => void;
 }) {
   const [classes, setClasses] = useState<Class[]>([]);
   const [examTypes, setExamTypes] = useState<ExamType[]>([]);
   const [students, setStudents] = useState<EnrolledStudent[]>([]);
   const [entries, setEntries] = useState<EntriesMap>({});
 
-  const [classId, setClassId] = useState("");
+  const [ownClassId, setOwnClassId] = useState("");
+  const classId = sharedClassId ?? ownClassId;
+  const setClassId = onClassChange ?? setOwnClassId;
   const [examTypeId, setExamTypeId] = useState<string>("__none__");
   const [meetingDate, setMeetingDate] = useState<string>(todayLocal());
   const [orderBy, setOrderBy] = useState<OrderBy>("roll");
@@ -88,8 +101,26 @@ export function PtmNotesWorkbench({
 
   const [loading, setLoading] = useState(true);
   const [loadingGrid, setLoadingGrid] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+  useUnsavedChanges(unsaved);
+  const leaveSafely = useLeaveSafely();
   const [downloadingReport, setDownloadingReport] = useState(false);
+
+  // Exams share names across levels, so offer only the ones this class sits.
+  const classExams = useMemo(() => {
+    const cls = classes.find((c) => c.id === classId);
+    return cls
+      ? examTypes.filter((et) => examAppliesToClass(et.class_level ?? "all", cls.name))
+      : examTypes;
+  }, [classes, examTypes, classId]);
+  const examDoesNotFit =
+    examTypes.some((et) => et.id === examTypeId) &&
+    !classExams.some((et) => et.id === examTypeId);
+  useEffect(() => {
+    if (examDoesNotFit) setExamTypeId("__none__");
+  }, [examDoesNotFit]);
 
   useEffect(() => {
     async function bootstrap() {
@@ -142,10 +173,11 @@ export function PtmNotesWorkbench({
         for (const cls of (ctClasses ?? []) as unknown as Class[]) {
           if (cls && !uniq.has(cls.id)) uniq.set(cls.id, cls);
         }
+        // This session's classes only: the exams below are this session's.
         setClasses(
-          Array.from(uniq.values()).sort(
-            (a, b) => a.sort_order - b.sort_order
-          )
+          Array.from(uniq.values())
+            .filter((c) => !currentYear || c.academic_year_id === currentYear.id)
+            .sort((a, b) => a.sort_order - b.sort_order)
         );
       } else if (currentYear) {
         const { data: allClasses } = await supabase
@@ -172,22 +204,40 @@ export function PtmNotesWorkbench({
     bootstrap();
   }, [scope]);
 
+  const latestLoad = useRef(0);
+  const shownMeeting = useRef("");
   const fetchGrid = useCallback(async () => {
+    // A save that finishes after the class or date changed must not reload the
+    // meeting it was for over the one now on screen.
+    if (shownMeeting.current !== `${classId}|${meetingDate}`) return;
+    const load = ++latestLoad.current;
+    setUnsaved(false);
     if (!classId || !meetingDate) {
       setStudents([]);
       setEntries({});
+      setLoadingGrid(false);
       return;
     }
     setLoadingGrid(true);
+    setLoadFailed(false);
     const supabase = createClient();
 
-    const { data: enrollments } = await supabase
+    const { data: enrollments, error: enrollErr } = await supabase
       .from("student_enrollments")
       .select(
         "student_id, roll_number, students(id, full_name, admission_no)"
       )
       .eq("class_id", classId)
       .eq("status", "active");
+    if (load !== latestLoad.current) return;
+
+    if (enrollErr) {
+      setStudents([]);
+      setEntries({});
+      setLoadFailed(true);
+      setLoadingGrid(false);
+      return;
+    }
 
     const rows: EnrolledStudent[] = (enrollments ?? []).map((e) => {
       const s = e.students as unknown as {
@@ -204,20 +254,26 @@ export function PtmNotesWorkbench({
     });
     setStudents(rows);
 
-    const { data: notes } = await supabase
-      .from("ptm_notes")
-      .select(
-        "id, student_id, attendance, teacher_remarks, parent_remarks, action_points"
-      )
-      .eq("meeting_date", meetingDate)
-      .in(
-        "student_id",
-        rows.length > 0 ? rows.map((r) => r.student_id) : ["__none__"]
-      );
+    const res = await fetch(
+      `/api/ptm-notes?class_id=${encodeURIComponent(
+        classId
+      )}&meeting_date=${encodeURIComponent(meetingDate)}`
+    ).catch(() => null);
+    const body = res?.ok ? await res.json().catch(() => null) : null;
+    if (load !== latestLoad.current) return;
+    // Blank boxes here would invite a Save that wipes notes already recorded.
+    if (!body) {
+      setStudents([]);
+      setEntries({});
+      setLoadFailed(true);
+      setLoadingGrid(false);
+      return;
+    }
+    const notes = body.data as Array<Record<string, string | null>>;
 
     const map: EntriesMap = {};
     for (const r of rows) {
-      const existing = notes?.find((n) => n.student_id === r.student_id);
+      const existing = notes.find((n) => n.student_id === r.student_id);
       map[r.student_id] = {
         attendance: (existing?.attendance as "present" | "absent") ?? "present",
         teacher_remarks: (existing?.teacher_remarks as string | null) ?? "",
@@ -231,8 +287,9 @@ export function PtmNotesWorkbench({
   }, [classId, meetingDate]);
 
   useEffect(() => {
+    shownMeeting.current = `${classId}|${meetingDate}`;
     void fetchGrid();
-  }, [fetchGrid]);
+  }, [fetchGrid, classId, meetingDate]);
 
   // Load current total_school_meetings counter for the active scope.
   const counterScopeKey = useMemo(
@@ -290,6 +347,7 @@ export function PtmNotesWorkbench({
   }, [students, orderBy]);
 
   function updateEntry(studentId: string, patch: Partial<RowEntry>) {
+    setUnsaved(true);
     setEntries((prev) => ({
       ...prev,
       [studentId]: {
@@ -457,7 +515,7 @@ export function PtmNotesWorkbench({
                 onValueChange={(v) => setExamTypeId(v ?? "__none__")}
                 items={[
                   { value: "__none__", label: "(Not tied to an exam)" },
-                  ...examTypes.map((e) => ({ value: e.id, label: e.name })),
+                  ...classExams.map((e) => ({ value: e.id, label: e.name })),
                 ]}
               >
                 <SelectTrigger>
@@ -467,7 +525,7 @@ export function PtmNotesWorkbench({
                   <SelectItem value="__none__" label="(Not tied to an exam)">
                     (Not tied to an exam)
                   </SelectItem>
-                  {examTypes.map((e) => (
+                  {classExams.map((e) => (
                     <SelectItem key={e.id} value={e.id} label={e.name}>
                       {e.name}
                     </SelectItem>
@@ -484,7 +542,10 @@ export function PtmNotesWorkbench({
                 <Input
                   type="date"
                   value={meetingDate}
-                  onChange={(e) => setMeetingDate(e.target.value)}
+                  onChange={(e) => {
+                    const date = e.target.value;
+                    leaveSafely(() => setMeetingDate(date));
+                  }}
                 />
               </div>
             </div>
@@ -575,7 +636,8 @@ export function PtmNotesWorkbench({
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Upload className="h-4 w-4 text-navy-900 dark:text-gold-500" />
-              {meetingDate} · {orderedStudents.length} students
+              {meetingDate}
+              {!loadFailed && ` · ${orderedStudents.length} students`}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -583,6 +645,11 @@ export function PtmNotesWorkbench({
               <div className="flex items-center justify-center h-32">
                 <Loader2 className="h-6 w-6 animate-spin text-navy-900 dark:text-gold-500" />
               </div>
+            ) : loadFailed ? (
+              <p className="text-center text-red-600 dark:text-red-400 py-12">
+                Could not load what is already saved, so nothing is shown.
+                Refresh the page to try again.
+              </p>
             ) : orderedStudents.length === 0 ? (
               <p className="text-sm text-gray-500 dark:text-gray-400 py-4">
                 No active students in this class.

@@ -74,7 +74,9 @@ export interface ReportCardData {
 export async function canViewReportCard(
   supabase: SupabaseClient,
   userId: string,
-  studentId: string
+  studentId: string,
+  /** Any one of these lets an editor through. */
+  featureKeys: readonly string[] = ["results"]
 ): Promise<boolean> {
   const { data: profile } = await supabase
     .from("profiles")
@@ -96,9 +98,9 @@ export async function canViewReportCard(
       .from("editor_permissions")
       .select("feature_key")
       .eq("editor_id", userId)
-      .eq("feature_key", "results")
-      .maybeSingle();
-    return !!perm;
+      .in("feature_key", featureKeys)
+      .limit(1);
+    return Boolean(perm?.length);
   }
 
   if (profile.role === "student") {

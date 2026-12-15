@@ -17,7 +17,17 @@ export type SidebarLink = {
   /** Extra words the menu search matches, for a hub whose tools no longer
    *  have a row of their own ("clash" should still find Setup & Checks). */
   keywords?: readonly string[];
+  /** Sibling screens this one entry stands for, shown as a tab strip on the
+   *  page instead of as rows here. Each keeps its own URL and its own grant, so
+   *  the entry lights up on all of them, appears if the user may open ANY of
+   *  them (landing on the first they may), and menu search lists each by name. */
+  tabs?: readonly SidebarTab[];
+  /** This section's landing page. It has no grant of its own, so it shows to
+   *  anyone who can open at least one other row in the section. */
+  sectionHub?: boolean;
 };
+
+export type SidebarTab = { label: string; href: string; icon: LucideIcon };
 
 export type SidebarGroup = {
   kind: "group";
@@ -52,11 +62,16 @@ export function isLinkActive(href: string, pathname: string): boolean {
 
 /**
  * How specifically `pathname` matches this link: the length of the longest of
- * its href / activeFor prefixes that matches, or -1 for none.
+ * its href / activeFor / tab prefixes that matches, or -1 for none.
  */
 function linkMatchLength(link: SidebarLink, pathname: string): number {
   let best = -1;
-  for (const href of [link.href, ...(link.activeFor ?? [])]) {
+  const hrefs = [
+    link.href,
+    ...(link.activeFor ?? []),
+    ...(link.tabs ?? []).map((t) => t.href),
+  ];
+  for (const href of hrefs) {
     if (isLinkActive(href, pathname) && href.length > best) best = href.length;
   }
   return best;
@@ -142,7 +157,15 @@ export function flattenSections(
 
   const walk = (items: readonly SidebarItem[], trail: string[]) => {
     for (const item of items) {
-      if (item.kind === "link") {
+      if (item.kind === "link" && item.tabs) {
+        // Someone searching "white sheet" wants the White Sheet, not the
+        // entry it is filed under.
+        for (const tab of item.tabs) {
+          if (seen.has(tab.href)) continue;
+          seen.add(tab.href);
+          out.push({ ...tab, trail: [...trail, item.label] });
+        }
+      } else if (item.kind === "link") {
         // Hrefs can repeat across sections (the report shortcuts are the same
         // page with different query strings, and "Timetable" appears under
         // both Operations and Examinations). First one wins; a search result
@@ -183,6 +206,7 @@ export function collectNavHrefs(
     for (const item of items) {
       if (item.kind === "link") {
         out.add(item.href.split("?")[0]);
+        for (const tab of item.tabs ?? []) out.add(tab.href);
       } else {
         out.add(item.landingHref.split("?")[0]);
         walk(item.children);

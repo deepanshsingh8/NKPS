@@ -63,7 +63,10 @@ export async function GET(request: Request) {
       );
     }
 
-    const allowed = await canViewReportCard(supabase, user.id, studentId);
+    const allowed = await canViewReportCard(supabase, user.id, studentId, [
+      "admit_cards",
+      "results",
+    ]);
     if (!allowed) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }

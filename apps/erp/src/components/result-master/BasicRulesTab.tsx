@@ -20,6 +20,7 @@ import {
 } from "@nkps/shared/components/ui/select";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useUnsavedChanges } from "@/components/exams/ExamScope";
 import { SUPPORTED_PASS_CRITERIA_TYPES } from "@/lib/final-result";
 import type {
   ResultMaster,
@@ -78,6 +79,8 @@ export function BasicRulesTab({
       form.pass_criteria_config,
       baseline.pass_criteria_config
     );
+
+  useUnsavedChanges(dirty);
 
   const unit = form.pass_mark_mode === "percentage" ? "%" : "marks";
 

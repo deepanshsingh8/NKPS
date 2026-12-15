@@ -29,3 +29,8 @@ export function examAppliesToClass(
   const [first, last] = LEVEL_RANGE[level];
   return index >= classSortIndex(first) && index <= classSortIndex(last);
 }
+
+/** "I–V", for telling apart the exams a school names the same at every level. */
+export function examLevelLabel(level: ExamClassLevel): string {
+  return level === "all" ? "All classes" : LEVEL_RANGE[level].join("–");
+}
