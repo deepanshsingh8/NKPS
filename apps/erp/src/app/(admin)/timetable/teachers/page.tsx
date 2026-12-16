@@ -6,7 +6,9 @@ import { adminFetch } from "@nkps/shared/lib/admin-api";
 import { useUrlState } from "@nkps/shared/lib/hooks/use-url-state";
 import { saveResponse } from "@nkps/shared/lib/table-export";
 import { Button } from "@nkps/shared/components/ui/button";
-import { Input } from "@nkps/shared/components/ui/input";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
+import { CardGridSkeleton, WeekGridSkeleton } from "@/components/timetable/LoadingSkeletons";
 import { NativeSelect } from "@nkps/shared/components/ui/native-select";
 import {
   Select,
@@ -21,9 +23,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileDown,
-  Loader2,
-  Search,
-  UserCog,
+    UserCog,
   UserX,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -46,6 +46,7 @@ import {
   type AbsenceWithCover,
   type HalfDay,
 } from "@/lib/timetable-week";
+import { SearchInput } from "@nkps/shared/components/ui/search-input";
 
 interface RosterTeacher {
   id: string;
@@ -245,16 +246,13 @@ export default function AdminTeacherTimetablePage() {
         </p>
 
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search name, ID or subject"
-              className="pl-8"
-              aria-label="Search teachers"
-            />
-          </div>
+          <SearchInput
+            className="sm:order-last sm:ml-auto sm:shrink-0"
+            placeholder="Search teachers…"
+            hint="Search name, ID or subject…"
+            value={query}
+            onValueChange={setQuery}
+          />
           <div className="flex flex-wrap gap-1.5">
             {FILTERS.map((f) => (
               <button
@@ -286,11 +284,11 @@ export default function AdminTeacherTimetablePage() {
           </NativeSelect>
         </div>
 
-        {rosterLoading ? (
-          <div className="flex items-center justify-center h-64">
-            <Loader2 className="h-8 w-8 animate-spin text-navy-900 dark:text-white" />
-          </div>
-        ) : visibleRoster.length === 0 ? (
+        <SkeletonHandoff
+          loading={rosterLoading}
+          skeleton={<CardGridSkeleton cardClassName="h-24" />}
+        >
+        {() => visibleRoster.length === 0 ? (
           <div className="erp-table-container p-10 text-center text-sm text-gray-500 dark:text-gray-400">
             <UserCog className="mx-auto mb-3 h-7 w-7 text-gray-300 dark:text-gray-600" />
             {roster.length === 0
@@ -366,6 +364,7 @@ export default function AdminTeacherTimetablePage() {
             })}
           </ul>
         )}
+        </SkeletonHandoff>
       </div>
     );
   }
@@ -388,14 +387,15 @@ export default function AdminTeacherTimetablePage() {
             Teacher Timetable
           </h1>
         </div>
-        <Button variant="outline" onClick={handlePrint} disabled={printing}>
-          {printing ? (
-            <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-          ) : (
-            <FileDown className="h-4 w-4 mr-1" />
-          )}
+        <ProgressButton
+          variant="outline"
+          onClick={handlePrint}
+          pending={printing}
+          pendingLabel="Preparing PDF…"
+        >
+          <FileDown className="h-4 w-4 mr-1" />
           Download PDF
-        </Button>
+        </ProgressButton>
       </div>
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -476,11 +476,8 @@ export default function AdminTeacherTimetablePage() {
         </div>
       )}
 
-      {periodsLoading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-        </div>
-      ) : periods.length === 0 ? (
+      <SkeletonHandoff loading={periodsLoading} skeleton={<WeekGridSkeleton />}>
+      {() => periods.length === 0 ? (
         <div className="erp-table-container p-4 sm:p-6 text-center text-sm text-gray-500 dark:text-gray-400">
           {selectedName || "This teacher"} has no periods assigned in the
           current timetable.
@@ -502,6 +499,7 @@ export default function AdminTeacherTimetablePage() {
           }
         />
       )}
+      </SkeletonHandoff>
 
       <MarkAbsentDialog
         open={absentDialog.open}

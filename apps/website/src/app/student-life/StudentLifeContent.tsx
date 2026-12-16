@@ -22,6 +22,7 @@ import {
 import { PageTransition } from "@nkps/shared/components/PageTransition";
 import { AnimatedSection } from "@nkps/shared/components/AnimatedSection";
 import { SectionHeading } from "@nkps/shared/components/SectionHeading";
+import { VelocityTilt } from "@nkps/shared/components/VelocityTilt";
 import { staggerContainer, fadeUp } from "@nkps/shared/lib/animations";
 import { cn } from "@nkps/shared/lib/utils";
 import type { SectionCard } from "@nkps/shared/types";
@@ -130,52 +131,53 @@ export function StudentLifeContent({
             className="mt-14 grid auto-rows-[250px] sm:auto-rows-[200px] grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
           >
             {activities.map((activity) => (
-              <motion.div
+              <VelocityTilt
                 key={activity.id}
-                variants={fadeUp}
-                role="button"
-                tabIndex={0}
-                aria-label={`View larger image of ${activity.title}`}
-                onClick={() => setLightbox({ src: activity.image, title: activity.title })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setLightbox({ src: activity.image, title: activity.title });
-                  }
-                }}
-                className={cn(
-                  "group relative cursor-pointer overflow-hidden rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-500",
-                  activity.span && "md:row-span-2"
-                )}
+                className={cn(activity.span && "md:row-span-2")}
               >
-                <Image
-                  src={activity.image}
-                  alt={activity.title}
-                  fill
-                  className="object-cover transition-transform duration-700 group-hover:scale-110"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/40 to-transparent transition-all duration-500 group-hover:from-navy-950/95" />
-
-                {/* Icon circle */}
-                <div className="absolute left-5 top-5 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 backdrop-blur-md transition-all duration-300 group-hover:bg-white/20">
-                  <activity.icon className="h-5 w-5 text-white" />
-                </div>
-
-                {/* Zoom affordance */}
-                <div className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100">
-                  <ZoomIn className="h-4 w-4" />
-                </div>
-
-                {/* Content at bottom */}
-                <div className="absolute inset-x-0 bottom-0 p-6">
-                  <h3 className="font-heading text-xl font-bold text-white">
-                    {activity.title}
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-gray-200 opacity-0 transition-all duration-500 group-hover:opacity-100">
-                    {activity.description}
-                  </p>
-                </div>
-              </motion.div>
+                <motion.div
+                  variants={fadeUp}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`View larger image of ${activity.title}`}
+                  onClick={() => setLightbox({ src: activity.image, title: activity.title })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setLightbox({ src: activity.image, title: activity.title });
+                    }
+                  }}
+                  className="group relative h-full cursor-pointer overflow-hidden rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-500"
+                >
+                  <Image
+                    src={activity.image}
+                    alt={activity.title}
+                    fill
+                    className="object-cover transition-transform duration-700 group-hover:scale-110"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/40 to-transparent transition-all duration-500 group-hover:from-navy-950/95" />
+  
+                  {/* Icon circle */}
+                  <div className="absolute left-5 top-5 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 backdrop-blur-md transition-all duration-300 group-hover:bg-white/20">
+                    <activity.icon className="h-5 w-5 text-white" />
+                  </div>
+  
+                  {/* Zoom affordance */}
+                  <div className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100">
+                    <ZoomIn className="h-4 w-4" />
+                  </div>
+  
+                  {/* Content at bottom */}
+                  <div className="absolute inset-x-0 bottom-0 p-6">
+                    <h3 className="font-heading text-xl font-bold text-white">
+                      {activity.title}
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-gray-200 opacity-0 transition-all duration-500 group-hover:opacity-100">
+                      {activity.description}
+                    </p>
+                  </div>
+                </motion.div>
+              </VelocityTilt>
             ))}
           </motion.div>
         </div>
@@ -218,68 +220,69 @@ export function StudentLifeContent({
                 {group.games.map((game) => {
                   const clickable = Boolean(game.image);
                   return (
-                    <motion.div
-                      key={game.id}
-                      variants={fadeUp}
-                      role={clickable ? "button" : undefined}
-                      tabIndex={clickable ? 0 : undefined}
-                      aria-label={
-                        clickable
-                          ? `View larger image of ${game.name}`
-                          : undefined
-                      }
-                      onClick={
-                        clickable
-                          ? () =>
-                              setLightbox({
-                                src: game.image as string,
-                                title: game.name,
-                              })
-                          : undefined
-                      }
-                      onKeyDown={
-                        clickable
-                          ? (e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
+                    <VelocityTilt key={game.id}>
+                      <motion.div
+                        variants={fadeUp}
+                        role={clickable ? "button" : undefined}
+                        tabIndex={clickable ? 0 : undefined}
+                        aria-label={
+                          clickable
+                            ? `View larger image of ${game.name}`
+                            : undefined
+                        }
+                        onClick={
+                          clickable
+                            ? () =>
                                 setLightbox({
                                   src: game.image as string,
                                   title: game.name,
-                                });
+                                })
+                            : undefined
+                        }
+                        onKeyDown={
+                          clickable
+                            ? (e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  setLightbox({
+                                    src: game.image as string,
+                                    title: game.name,
+                                  });
+                                }
                               }
-                            }
-                          : undefined
-                      }
-                      className={cn(
-                        "group relative aspect-square overflow-hidden rounded-2xl shadow-sm",
-                        clickable &&
-                          "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-500"
-                      )}
-                    >
-                      {game.image ? (
-                        <Image
-                          src={game.image}
-                          alt={game.name}
-                          fill
-                          className="object-cover transition-transform duration-700 group-hover:scale-110"
-                        />
-                      ) : (
-                        <div className="absolute inset-0 bg-gradient-to-br from-navy-700 to-navy-900" />
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-navy-950/85 via-navy-950/25 to-transparent" />
-
-                      {clickable && (
-                        <div className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100">
-                          <ZoomIn className="h-4 w-4" />
+                            : undefined
+                        }
+                        className={cn(
+                          "group relative aspect-square overflow-hidden rounded-2xl shadow-sm",
+                          clickable &&
+                            "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-500"
+                        )}
+                      >
+                        {game.image ? (
+                          <Image
+                            src={game.image}
+                            alt={game.name}
+                            fill
+                            className="object-cover transition-transform duration-700 group-hover:scale-110"
+                          />
+                        ) : (
+                          <div className="absolute inset-0 bg-gradient-to-br from-navy-700 to-navy-900" />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-navy-950/85 via-navy-950/25 to-transparent" />
+  
+                        {clickable && (
+                          <div className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100">
+                            <ZoomIn className="h-4 w-4" />
+                          </div>
+                        )}
+  
+                        <div className="absolute inset-x-0 bottom-0 p-4">
+                          <h4 className="font-heading text-base font-bold text-white">
+                            {game.name}
+                          </h4>
                         </div>
-                      )}
-
-                      <div className="absolute inset-x-0 bottom-0 p-4">
-                        <h4 className="font-heading text-base font-bold text-white">
-                          {game.name}
-                        </h4>
-                      </div>
-                    </motion.div>
+                      </motion.div>
+                    </VelocityTilt>
                   );
                 })}
               </motion.div>

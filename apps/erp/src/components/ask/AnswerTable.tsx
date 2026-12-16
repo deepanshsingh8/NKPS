@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Download, Loader2, RefreshCw, Table2 } from "lucide-react";
 import { toast } from "sonner";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 import { adminFetch } from "@nkps/shared/lib/admin-api";
 import { saveResponse } from "@nkps/shared/lib/table-export";
 import type { Turn } from "./types";
@@ -109,19 +110,18 @@ export function AnswerTable({
         </div>
 
         {table ? (
-          <button
+          <ProgressButton
             type="button"
-            disabled={exporting}
+            variant="outline"
+            size="sm"
+            pending={exporting}
+            pendingLabel="Preparing CSV…"
             onClick={() => void downloadCsv(table.runId)}
-            className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium text-navy-900 dark:text-white transition hover:border-blue-400 hover:text-blue-700 disabled:opacity-50"
+            className="rounded-md px-3 text-xs text-navy-900 dark:text-white hover:border-blue-400 hover:text-blue-700"
           >
-            {exporting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Download className="h-3.5 w-3.5" />
-            )}
-            {exporting ? "Preparing CSV…" : "Download CSV"}
-          </button>
+            <Download className="h-3.5 w-3.5" />
+            Download CSV
+          </ProgressButton>
         ) : activeRun?.expired ? (
           <button
             type="button"

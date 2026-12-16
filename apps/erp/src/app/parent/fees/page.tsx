@@ -20,7 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@nkps/shared/components/ui/table";
-import { CreditCard, CheckCircle, AlertCircle, Loader2, Users, Wallet } from "lucide-react";
+import { CreditCard, CheckCircle, AlertCircle, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import {
   computeDuesBreakdown,
@@ -43,6 +43,9 @@ import type {
   EffectiveFeeLine,
 } from "@nkps/shared/types";
 import { NativeSelect } from "@nkps/shared/components/ui/native-select";
+import { PageHandoff } from "@/components/portal/PageHandoff";
+import { FeesBodySkeleton, FeesSkeleton } from "@/components/portal/skeletons";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 
 interface ChildOption {
   student_id: string;
@@ -362,13 +365,7 @@ export default function ParentFeesPage() {
     fetchFees();
   }, [selectedChild, enrollments]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-navy-900 dark:text-white" />
-      </div>
-    );
-  }
+  if (loading) return <PageHandoff loading skeleton={<FeesSkeleton />} />;
 
   // Compute summary — annualize each line so quarterly/monthly fees are
   // counted correctly for the whole academic year.
@@ -426,7 +423,7 @@ export default function ParentFeesPage() {
 
   const selectedChildInfo = children.find((c) => c.student_id === selectedChild);
 
-  return (
+  const content = (
     <div className="space-y-8">
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
@@ -464,12 +461,8 @@ export default function ParentFeesPage() {
         </p>
       )}
 
-      {loadingFees ? (
-        <div className="flex items-center justify-center h-32">
-          <Loader2 className="h-6 w-6 animate-spin text-navy-900 dark:text-white" />
-        </div>
-      ) : (
-        <>
+      <SkeletonHandoff loading={loadingFees} skeleton={<FeesBodySkeleton />}>
+        <div className="space-y-8">
           {feeLoadError && (
             <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-amber-200">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -674,8 +667,10 @@ export default function ParentFeesPage() {
               )}
             </CardContent>
           </Card>
-        </>
-      )}
+        </div>
+      </SkeletonHandoff>
     </div>
   );
+
+  return <PageHandoff skeleton={<FeesSkeleton />}>{content}</PageHandoff>;
 }

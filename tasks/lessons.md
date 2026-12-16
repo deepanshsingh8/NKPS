@@ -157,3 +157,16 @@ runtime failure, not a syntax one, so a parser cannot catch it.
 3. Also remember a `SECURITY DEFINER` function blocks the planner from
    inlining it (see [[project_db_dont_collapse_tables]]), so keep it to one
    indexed lookup.
+
+## A control that is already wide is the case for a compact one
+
+Asked for a search-expand transition, I built it and then used it nowhere,
+because the existing searches were "already full width". The full-width bars
+were the problem the transition was meant to solve.
+
+**How to apply next time:**
+1. When a requested pattern seems to have no home, ask whether the current
+   layout is the thing being complained about before reporting that.
+2. When renaming a data attribute on a shared component, grep the apps for
+   `peer-data-*` / `group-data-*` users. Neither tsc nor ESLint sees them:
+   `data-ready` was renamed and hid the website's sliding pills.

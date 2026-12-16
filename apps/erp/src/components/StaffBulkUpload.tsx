@@ -27,6 +27,7 @@ import {
   TableRow,
 } from "@nkps/shared/components/ui/table";
 import { Button } from "@nkps/shared/components/ui/button";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
 import { Badge } from "@nkps/shared/components/ui/badge";
@@ -34,7 +35,6 @@ import { toast } from "sonner";
 import {
   Upload,
   Download,
-  Loader2,
   AlertCircle,
   CheckCircle2,
   X,
@@ -865,18 +865,16 @@ export function StaffBulkUpload({
               >
                 Cancel
               </Button>
-              <Button
+              <ProgressButton
+                pending={submitting}
+                pendingLabel="Importing…"
                 onClick={handleSubmit}
-                disabled={submitting || validRows.length === 0}
+                disabled={validRows.length === 0}
                 className="bg-navy-900 hover:bg-navy-800 text-white dark:bg-gold-500 dark:hover:bg-gold-400 dark:text-navy-900"
               >
-                {submitting ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Upload className="h-4 w-4 mr-2" />
-                )}
+                <Upload className="h-4 w-4 mr-2" />
                 Import {validRows.length} Staff Member{validRows.length === 1 ? "" : "s"}
-              </Button>
+              </ProgressButton>
             </DialogFooter>
           </div>
         )}

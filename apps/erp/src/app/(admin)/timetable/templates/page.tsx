@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@nkps/shared/components/ui/button";
+import { confirmAction } from "@nkps/shared/components/ui/confirm-action";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
 import {
@@ -192,7 +193,13 @@ export default function TimetableTemplatesPage() {
       toast.error("System templates cannot be deleted.");
       return;
     }
-    if (!confirm(`Delete template "${t.name}"?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete template "${t.name}"?`,
+        confirmLabel: "Delete template",
+      }))
+    )
+      return;
     const res = await adminFetch(`/api/timetable/templates/${t.id}`, { method: "DELETE" });
     if (!res.ok) {
       toast.error("Failed to delete");

@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { Button } from "@nkps/shared/components/ui/button";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
+import { TableSkeleton } from "@/components/admin/TableSkeleton";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
 import { Badge } from "@nkps/shared/components/ui/badge";
@@ -524,11 +526,8 @@ export default function TransportChangesPage() {
       </div>
 
       <div className="erp-table-container p-4 sm:p-6">
-        {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-gray-400 dark:text-gray-500" />
-          </div>
-        ) : filteredChanges.length === 0 ? (
+        <SkeletonHandoff loading={loading} skeleton={<TableSkeleton toolbar columns={9} />}>
+        {() => filteredChanges.length === 0 ? (
           <p className="text-center py-12 text-gray-500 dark:text-gray-400">
             No change requests
             {statusFilter !== "all" ? ` with status "${statusFilter}"` : ""}.
@@ -664,6 +663,7 @@ export default function TransportChangesPage() {
           </Table>
           </>
         )}
+        </SkeletonHandoff>
       </div>
 
       {/* Record Change Dialog */}

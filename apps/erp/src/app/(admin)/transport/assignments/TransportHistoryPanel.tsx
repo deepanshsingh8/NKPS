@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { adminFetch } from "@nkps/shared/lib/admin-api";
 import { Button } from "@nkps/shared/components/ui/button";
-import { Checkbox } from "@nkps/shared/components/ui/checkbox";
+import { confirmAction } from "@nkps/shared/components/ui/confirm-action";
+import { Switch } from "@nkps/shared/components/ui/switch";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
 import { NativeSelect } from "@nkps/shared/components/ui/native-select";
@@ -108,9 +109,11 @@ export function TransportHistoryPanel({
 
   const remove = async (entry: HistoryEntry) => {
     if (
-      !window.confirm(
-        `Remove the change from ${formatDate(entry.effective_from)}? The bus fee is priced again without it.`
-      )
+      !(await confirmAction({
+        title: `Remove the change from ${formatDate(entry.effective_from)}?`,
+        description: "The bus fee is priced again without it.",
+        confirmLabel: "Remove change",
+      }))
     ) {
       return;
     }
@@ -259,9 +262,9 @@ export function TransportHistoryPanel({
             />
           </div>
           <label className="flex items-center gap-2 text-xs">
-            <Checkbox
+            <Switch
               checked={form.has_transport}
-              onCheckedChange={(v) => setForm((f) => ({ ...f, has_transport: v === true }))}
+              onCheckedChange={(v) => setForm((f) => ({ ...f, has_transport: v }))}
             />
             On the bus from that date
           </label>

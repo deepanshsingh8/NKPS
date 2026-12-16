@@ -13,6 +13,7 @@ import {
 } from "@nkps/shared/components/ui/dialog";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
+import { HoldButton } from "@nkps/shared/components/ui/hold-button";
 
 export interface ActionRequest {
   title: string;
@@ -21,6 +22,8 @@ export interface ActionRequest {
   /** Ask for a reason, and don't let the action through without one. */
   reasonPlaceholder?: string;
   destructive?: boolean;
+  /** Cannot be undone: the button is held instead of clicked. */
+  hold?: boolean;
   /** Return false to keep the dialog open (the action failed, and the reason
    *  that was typed should survive a retry). */
   run: (reason: string) => void | boolean | Promise<void | boolean>;
@@ -56,6 +59,8 @@ function ActionBody({
   const [reason, setReason] = useState("");
   const [running, setRunning] = useState(false);
   const needsReason = request.reasonPlaceholder !== undefined;
+  // Typing a reason is already a deliberate step.
+  const mustHold = Boolean(request.hold) && !needsReason;
 
   async function confirm() {
     setRunning(true);
@@ -75,7 +80,8 @@ function ActionBody({
       className="contents"
       onSubmit={(e) => {
         e.preventDefault();
-        void confirm();
+        // Enter submits a form whatever its buttons are. It must not skip the hold.
+        if (!mustHold) void confirm();
       }}
     >
       <DialogHeader>
@@ -103,18 +109,27 @@ function ActionBody({
         >
           Cancel
         </Button>
-        <Button
-          type="submit"
-          disabled={running || (needsReason && !reason.trim())}
-          className={
-            request.destructive
-              ? "bg-red-600 text-white hover:bg-red-700"
-              : "bg-navy-900 text-white hover:bg-navy-900/90"
-          }
-        >
-          {running && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {request.confirmLabel}
-        </Button>
+        {mustHold ? (
+          <HoldButton onConfirm={() => void confirm()} disabled={running}>
+            {running && (
+              <Loader2 className="mr-2 inline-block h-4 w-4 animate-spin" />
+            )}
+            {request.confirmLabel}
+          </HoldButton>
+        ) : (
+          <Button
+            type="submit"
+            disabled={running || (needsReason && !reason.trim())}
+            className={
+              request.destructive
+                ? "bg-red-600 text-white hover:bg-red-700"
+                : "bg-navy-900 text-white hover:bg-navy-900/90"
+            }
+          >
+            {running && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {request.confirmLabel}
+          </Button>
+        )}
       </DialogFooter>
     </form>
   );

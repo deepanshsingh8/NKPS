@@ -9,6 +9,9 @@ import { PageTransition } from "@nkps/shared/components/PageTransition";
 import { SectionDivider } from "@nkps/shared/components/SectionDivider";
 import { AnimatedSection } from "@nkps/shared/components/AnimatedSection";
 import { SectionHeading } from "@nkps/shared/components/SectionHeading";
+import { VelocityTilt } from "@nkps/shared/components/VelocityTilt";
+import { GlideIndicator } from "@nkps/shared/components/ui/glide-indicator";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import { cn } from "@nkps/shared/lib/utils";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 
@@ -17,6 +20,11 @@ const categories = ["All", "Academics", "Sports", "Cultural", "Campus", "Events"
 // Static images have been migrated to Supabase via /api/admin/migrate-gallery
 
 const aspectPatterns = ["aspect-[4/3]", "aspect-[3/4]", "aspect-square"];
+
+// The active button keeps its own background until the glide is placed: the
+// server HTML has no glide, and the label is white.
+const ACTIVE_VIEW =
+  "bg-navy-900 text-white shadow-lg shadow-navy-900/20 peer-data-ready:bg-transparent peer-data-ready:shadow-none";
 
 type GalleryImage = { id: string; category: string; alt: string; src: string };
 
@@ -101,12 +109,9 @@ function EventPhotoCarousel({
         className="flex gap-4 overflow-x-auto scroll-smooth pb-4 scrollbar-hide"
         style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
       >
-        {images.map((image, index) => (
-          <motion.div
+        {images.map((image) => (
+          <div
             key={image.id}
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.3, delay: index * 0.03 }}
             className="group relative flex-shrink-0 w-72 sm:w-80 md:w-96 aspect-[4/3] overflow-hidden rounded-2xl bg-navy-100 cursor-pointer"
             onClick={() => onImageClick(image)}
           >
@@ -134,9 +139,22 @@ function EventPhotoCarousel({
                 </button>
               </div>
             </div>
-          </motion.div>
+          </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function EventPhotosSkeleton({ count }: { count: number }) {
+  return (
+    <div className="flex gap-4 overflow-hidden pb-4">
+      {Array.from({ length: Math.min(4, Math.max(1, count)) }, (_, i) => (
+        <div
+          key={i}
+          className="flex-shrink-0 w-72 sm:w-80 md:w-96 aspect-[4/3] animate-pulse rounded-2xl bg-gray-200 dark:bg-muted"
+        />
+      ))}
     </div>
   );
 }
@@ -158,6 +176,10 @@ export function GalleryPageClient({
   const galleryEvents = initialEvents;
   const [selectedEvent, setSelectedEvent] = useState<GalleryEventWithImages | null>(null);
   const [eventImages, setEventImages] = useState<GalleryImage[]>([]);
+  const [photosLoading, setPhotosLoading] = useState(false);
+  // Which event the open view is waiting on, so a slow answer for an event
+  // the visitor has already left is not shown under the next one.
+  const openEventId = useRef<string | null>(null);
   const [selectedYear, setSelectedYear] = useState<string>("all");
   const availableYears = Array.from(
     new Set(
@@ -171,7 +193,9 @@ export function GalleryPageClient({
 
 
   const fetchEventImages = async (event: GalleryEventWithImages) => {
+    openEventId.current = event.id;
     setSelectedEvent(event);
+    setPhotosLoading(true);
     const supabase = createClient();
     const { data } = await supabase
       .from("gallery_images")
@@ -179,6 +203,7 @@ export function GalleryPageClient({
       .eq("gallery_event_id", event.id)
       .order("sort_order", { ascending: true });
 
+    if (openEventId.current !== event.id) return;
     setEventImages(
       (data ?? []).map((img) => ({
         id: String(img.id),
@@ -187,6 +212,7 @@ export function GalleryPageClient({
         category: img.category,
       }))
     );
+    setPhotosLoading(false);
   };
 
   const downloadImage = async (image: GalleryImage) => {
@@ -227,6 +253,10 @@ export function GalleryPageClient({
       ? galleryEvents
       : galleryEvents.filter((evt) => evt.academic_year === selectedYear);
 
+  const photoCount = photosLoading
+    ? (selectedEvent?.image_count ?? 0)
+    : eventImages.length;
+
   const closeLightbox = useCallback(() => setLightboxImage(null), []);
 
   return (
@@ -243,14 +273,19 @@ export function GalleryPageClient({
 
           {/* View Mode Toggle */}
           <AnimatedSection delay={0.08}>
-            <div className="mt-10 flex justify-center gap-2">
+            <div className="relative isolate mx-auto mt-10 flex w-fit gap-1 rounded-xl bg-gray-100 p-1">
+              <GlideIndicator
+                activeKey={viewMode}
+                className="peer rounded-lg bg-navy-900 shadow-lg shadow-navy-900/20"
+              />
               <button
                 onClick={() => { setViewMode("categories"); setSelectedEvent(null); }}
+                data-glide-active={viewMode === "categories" || undefined}
                 className={cn(
                   "px-5 py-2.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2",
                   viewMode === "categories"
-                    ? "bg-navy-900 text-white shadow-lg shadow-navy-900/20"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    ? ACTIVE_VIEW
+                    : "text-gray-600 hover:text-navy-900"
                 )}
               >
                 <Filter className="h-4 w-4" />
@@ -258,11 +293,12 @@ export function GalleryPageClient({
               </button>
               <button
                 onClick={() => setViewMode("events")}
+                data-glide-active={viewMode === "events" || undefined}
                 className={cn(
                   "px-5 py-2.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2",
                   viewMode === "events"
-                    ? "bg-navy-900 text-white shadow-lg shadow-navy-900/20"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    ? ACTIVE_VIEW
+                    : "text-gray-600 hover:text-navy-900"
                 )}
               >
                 <Calendar className="h-4 w-4" />
@@ -404,59 +440,60 @@ export function GalleryPageClient({
                 // in the server HTML until framer-motion hydrates.
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {filteredEvents.map((evt, i) => (
-                    <motion.div
-                      key={evt.id}
-                      initial={{ y: 20 }}
-                      animate={{ y: 0 }}
-                      transition={{ delay: i * 0.05 }}
-                      className="group cursor-pointer bg-white rounded-2xl border border-navy-900/5 overflow-hidden shadow-sm hover:shadow-xl hover:border-gold-500/20 transition-all duration-300 hover:-translate-y-1"
-                      onClick={() => fetchEventImages(evt)}
-                    >
-                      <div className="aspect-[16/9] bg-navy-100 relative overflow-hidden">
-                        {evt.cover_url ? (
-                          <Image
-                            src={evt.cover_url}
-                            alt={evt.title}
-                            fill
-                            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                            // The first row is above the fold: load it eagerly,
-                            // and the LCP candidate at high priority.
-                            loading={i < 3 ? "eager" : "lazy"}
-                            fetchPriority={i === 0 ? "high" : "auto"}
-                            className="object-cover transition-transform duration-500 group-hover:scale-105"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-navy-50 to-cream-100">
-                            <ImageIcon className="h-12 w-12 text-navy-300" />
-                          </div>
-                        )}
-                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-4">
-                          <span className="text-white text-xs font-medium bg-white/20 backdrop-blur-sm rounded-full px-3 py-1">
-                            {evt.image_count} photo{evt.image_count !== 1 ? "s" : ""}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="p-5">
-                        <h3 className="font-heading font-bold text-navy-900 text-lg leading-tight">
-                          {evt.title}
-                        </h3>
-                        <div className="flex items-center gap-2 mt-2">
-                          <span className="text-xs text-gray-500 flex items-center gap-1">
-                            <Calendar className="h-3 w-3" />
-                            {new Date(evt.event_date + "T00:00:00").toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })}
-                          </span>
-                          {evt.academic_year && (
-                            <span className="text-xs bg-cream-100 text-navy-800 px-2.5 py-0.5 rounded-full font-medium">
-                              {evt.academic_year}
-                            </span>
+                    <VelocityTilt key={evt.id}>
+                      <motion.div
+                        initial={{ y: 20 }}
+                        animate={{ y: 0 }}
+                        transition={{ delay: i * 0.05 }}
+                        className="group h-full cursor-pointer bg-white rounded-2xl border border-navy-900/5 overflow-hidden shadow-sm hover:shadow-xl hover:border-gold-500/20 transition-all duration-300 hover:-translate-y-1"
+                        onClick={() => fetchEventImages(evt)}
+                      >
+                        <div className="aspect-[16/9] bg-navy-100 relative overflow-hidden">
+                          {evt.cover_url ? (
+                            <Image
+                              src={evt.cover_url}
+                              alt={evt.title}
+                              fill
+                              sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                              // The first row is above the fold: load it eagerly,
+                              // and the LCP candidate at high priority.
+                              loading={i < 3 ? "eager" : "lazy"}
+                              fetchPriority={i === 0 ? "high" : "auto"}
+                              className="object-cover transition-transform duration-500 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-navy-50 to-cream-100">
+                              <ImageIcon className="h-12 w-12 text-navy-300" />
+                            </div>
                           )}
+                          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-4">
+                            <span className="text-white text-xs font-medium bg-white/20 backdrop-blur-sm rounded-full px-3 py-1">
+                              {evt.image_count} photo{evt.image_count !== 1 ? "s" : ""}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    </motion.div>
+                        <div className="p-5">
+                          <h3 className="font-heading font-bold text-navy-900 text-lg leading-tight">
+                            {evt.title}
+                          </h3>
+                          <div className="flex items-center gap-2 mt-2">
+                            <span className="text-xs text-gray-500 flex items-center gap-1">
+                              <Calendar className="h-3 w-3" />
+                              {new Date(evt.event_date + "T00:00:00").toLocaleDateString("en-IN", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </span>
+                            {evt.academic_year && (
+                              <span className="text-xs bg-cream-100 text-navy-800 px-2.5 py-0.5 rounded-full font-medium">
+                                {evt.academic_year}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </motion.div>
+                    </VelocityTilt>
                   ))}
                 </div>
               ) : (
@@ -509,27 +546,32 @@ export function GalleryPageClient({
                     </span>
                   )}
                   <span className="text-xs bg-navy-50 text-navy-700 px-2.5 py-0.5 rounded-full font-medium">
-                    {eventImages.length} photo{eventImages.length !== 1 ? "s" : ""}
+                    {photoCount} photo{photoCount !== 1 ? "s" : ""}
                   </span>
                 </div>
               </div>
 
-              {eventImages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-20">
-                  <div className="rounded-full bg-cream-100 p-6">
-                    <ImageIcon className="h-10 w-10 text-navy-800/30" />
+              <SkeletonHandoff
+                loading={photosLoading}
+                skeleton={<EventPhotosSkeleton count={selectedEvent.image_count} />}
+              >
+                {eventImages.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-20">
+                    <div className="rounded-full bg-cream-100 p-6">
+                      <ImageIcon className="h-10 w-10 text-navy-800/30" />
+                    </div>
+                    <p className="mt-4 text-sm text-gray-400">
+                      No photos uploaded for this event yet.
+                    </p>
                   </div>
-                  <p className="mt-4 text-sm text-gray-400">
-                    No photos uploaded for this event yet.
-                  </p>
-                </div>
-              ) : (
-                <EventPhotoCarousel
-                  images={eventImages}
-                  onImageClick={setLightboxImage}
-                  onDownload={downloadImage}
-                />
-              )}
+                ) : (
+                  <EventPhotoCarousel
+                    images={eventImages}
+                    onImageClick={setLightboxImage}
+                    onDownload={downloadImage}
+                  />
+                )}
+              </SkeletonHandoff>
             </div>
           )}
 

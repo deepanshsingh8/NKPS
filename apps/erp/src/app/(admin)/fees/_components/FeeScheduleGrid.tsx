@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { useUrlState } from "@nkps/shared/lib/hooks/use-url-state";
 import { Button } from "@nkps/shared/components/ui/button";
+import { confirmAction } from "@nkps/shared/components/ui/confirm-action";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import { Input } from "@nkps/shared/components/ui/input";
 import { NativeSelect } from "@nkps/shared/components/ui/native-select";
 import { Label } from "@nkps/shared/components/ui/label";
@@ -120,6 +122,29 @@ const inr = new Intl.NumberFormat("en-IN", {
   currency: "INR",
   maximumFractionDigits: 0,
 });
+
+function ScheduleSkeleton() {
+  const bar = "animate-pulse rounded-lg bg-gray-200 dark:bg-muted";
+  return (
+    <div>
+      <div className="space-y-3 sm:hidden">
+        {[0, 1].map((i) => (
+          <div key={i} className={`${bar} h-80`} />
+        ))}
+      </div>
+      <div className="hidden divide-y divide-gray-200 sm:block dark:divide-border">
+        {Array.from({ length: 7 }, (_, r) => (
+          <div key={r} className="flex h-12 items-center gap-4 px-2">
+            {Array.from({ length: 9 }, (_, c) => (
+              <div key={c} className={`${bar} h-8 flex-1`} />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className={`${bar} mt-4 h-10 w-28 sm:h-8`} />
+    </div>
+  );
+}
 
 // The fee schedule editor: one grid per (academic year, class, stream), laid
 // out exactly like the schedule the school publishes — a row per instalment
@@ -640,13 +665,14 @@ export function FeeScheduleGrid() {
                   leaves the database until Save. */}
               <Button
                 variant="outline"
-                onClick={() => {
-                  if (
-                    !confirm(
-                      `Clear all ${rows.length} row(s) for ${selectedClass}? Nothing is deleted until you press Save.`
-                    )
-                  )
-                    return;
+                onClick={async () => {
+                  const ok = await confirmAction({
+                    title: `Clear all ${rows.length} row(s) for ${selectedClass}?`,
+                    description: "Nothing is deleted until you press Save.",
+                    confirmLabel: "Clear rows",
+                    hold: false,
+                  });
+                  if (!ok) return;
                   setRows([]);
                   setDirty(true);
                 }}
@@ -676,11 +702,9 @@ export function FeeScheduleGrid() {
               Class {selectedClass} is billed per stream. Pick a stream above to
               edit its fee schedule.
             </p>
-          ) : loading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-navy-900 dark:text-white" />
-            </div>
           ) : (
+            <SkeletonHandoff loading={loading} skeleton={<ScheduleSkeleton />}>
+            {() => (
             <>
               {/* Rows carried over from the old recurring model are billed N
                   times a year, which almost never matches a published
@@ -855,6 +879,8 @@ export function FeeScheduleGrid() {
                 )}
               </div>
             </>
+            )}
+            </SkeletonHandoff>
           )}
         </CardContent>
       </Card>

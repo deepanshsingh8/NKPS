@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@nkps/shared/components/ui/table";
 import { Button } from "@nkps/shared/components/ui/button";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
 import { Badge } from "@nkps/shared/components/ui/badge";
@@ -297,7 +298,10 @@ export function StudentBulkUpload({
   const [targetYearId, setTargetYearId] = useState("");
   const [backfillStatus, setBackfillStatus] = useState("passed");
   const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<{
+    label: string;
+    percent: number;
+  } | null>(null);
   const [uploadResult, setUploadResult] = useState<UploadResult | null>(null);
 
   // Fetch existing classes (+ their subjects, for Subjects column preview
@@ -661,9 +665,10 @@ export function StudentBulkUpload({
       for (let i = 0; i < validRows.length; i += CHUNK_SIZE) {
         const chunk = validRows.slice(i, i + CHUNK_SIZE);
         if (validRows.length > CHUNK_SIZE) {
-          setUploadProgress(
-            `Uploading ${Math.min(i + CHUNK_SIZE, validRows.length)} of ${validRows.length}…`
-          );
+          setUploadProgress({
+            label: `Uploading rows ${i + 1}–${Math.min(i + CHUNK_SIZE, validRows.length)} of ${validRows.length}…`,
+            percent: (i / validRows.length) * 100,
+          });
         }
         const res = await adminFetch("/api/students/bulk", {
           method: "POST",
@@ -1373,23 +1378,17 @@ export function StudentBulkUpload({
               >
                 Cancel
               </Button>
-              <Button
+              <ProgressButton
+                pending={uploading}
+                progress={uploadProgress?.percent}
+                pendingLabel={uploadProgress?.label ?? "Uploading…"}
                 onClick={handleSubmit}
-                disabled={validRows.length === 0 || uploading}
+                disabled={validRows.length === 0}
                 className="bg-navy-900 hover:bg-navy-800 text-white dark:bg-gold-500 dark:hover:bg-gold-400 dark:text-navy-900"
               >
-                {uploading ? (
-                  <>
-                    <span className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    {uploadProgress || "Uploading..."}
-                  </>
-                ) : (
-                  <>
-                    <Upload className="h-4 w-4 mr-2" />
-                    Import {validRows.length} Student{validRows.length === 1 ? "" : "s"}
-                  </>
-                )}
-              </Button>
+                <Upload className="h-4 w-4 mr-2" />
+                Import {validRows.length} Student{validRows.length === 1 ? "" : "s"}
+              </ProgressButton>
             </DialogFooter>
           </div>
         )}

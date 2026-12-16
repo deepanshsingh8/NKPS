@@ -48,6 +48,9 @@ import { computeGrade, type GradeBand } from "@/lib/grading";
 import { MarksImportDialog } from "@/components/MarksImportDialog";
 import type { Class, Subject, ExamType } from "@nkps/shared/types";
 import { gradeChip } from "@/lib/grades";
+import { PageHandoff } from "@/components/portal/PageHandoff";
+import { PickerSkeleton } from "@/components/portal/skeletons";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 
 interface EnrolledStudent {
   student_id: string;
@@ -653,13 +656,7 @@ export default function TeacherResultsPage() {
     return arr;
   }, [students, orderBy]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-navy-900 border-t-transparent" />
-      </div>
-    );
-  }
+  if (loading) return <PageHandoff loading skeleton={<PickerSkeleton fields={3} />} />;
 
   async function openExamInfo() {
     if (!selectedClassId || !selectedSubjectId || !selectedExamTypeId) return;
@@ -715,7 +712,7 @@ export default function TeacherResultsPage() {
     }
   }
 
-  return (
+  const content = (
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-bold text-navy-900 dark:text-white">
@@ -879,20 +876,17 @@ export default function TeacherResultsPage() {
                   <Info className="h-4 w-4 mr-2" />
                   Exam Info
                 </Button>
-                <Button
+                <ProgressButton
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={downloadExport}
-                  disabled={exporting}
+                  pending={exporting}
+                  pendingLabel="Exporting…"
                 >
-                  {exporting ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <Download className="h-4 w-4 mr-2" />
-                  )}
+                  <Download className="h-4 w-4 mr-2" />
                   Export CSV
-                </Button>
+                </ProgressButton>
                 <MarksImportDialog
                   classId={selectedClassId}
                   examTypeId={selectedExamTypeId}
@@ -1115,4 +1109,6 @@ export default function TeacherResultsPage() {
       </Dialog>
     </div>
   );
+
+  return <PageHandoff skeleton={<PickerSkeleton fields={3} />}>{content}</PageHandoff>;
 }

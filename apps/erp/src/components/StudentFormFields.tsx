@@ -10,7 +10,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
 import { Field, FieldRow } from "@nkps/shared/components/ui/field";
-import { Checkbox } from "@nkps/shared/components/ui/checkbox";
+import { Switch } from "@nkps/shared/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -552,13 +552,12 @@ export function StudentFormFields({
                 disabled={!formData.roll_number_manual}
               />
               <div className="mt-2 flex items-start gap-2">
-                <Checkbox
+                <Switch
                   id="roll_number_manual"
                   checked={formData.roll_number_manual}
-                  onCheckedChange={(val) =>
-                    setFormData((prev) => ({ ...prev, roll_number_manual: val === true }))
+                  onCheckedChange={(checked) =>
+                    setFormData((prev) => ({ ...prev, roll_number_manual: checked }))
                   }
-                  className="mt-0.5"
                 />
                 <div className="flex-1">
                   <Label

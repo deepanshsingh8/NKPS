@@ -14,6 +14,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@nkps/shared/components/ui/accordion";
+import { useMagnetic } from "@nkps/shared/hooks/useMagnetic";
 import { SCHOOL } from "@nkps/shared/lib/constants";
 import { staggerContainer, fadeUp } from "@nkps/shared/lib/animations";
 import { ADMISSIONS_FAQS } from "./faqs";
@@ -56,6 +57,8 @@ const eligibility = [
 ];
 
 export function AdmissionsPageClient() {
+  const ctaRef = useMagnetic<HTMLAnchorElement>();
+
   return (
     <PageTransition>
       <PageHeader title="Admissions" subtitle="Join the NK Public School Family" />
@@ -286,6 +289,7 @@ export function AdmissionsPageClient() {
             </p>
             <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link
+                ref={ctaRef}
                 href="/contact"
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 px-8 py-3.5 font-semibold text-navy-900 shadow-lg shadow-gold-500/25 transition-all duration-300 hover:shadow-xl hover:shadow-gold-500/30 hover:brightness-105"
               >

@@ -25,6 +25,7 @@ import {
 } from "@nkps/shared/components/ui/table";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Button } from "@nkps/shared/components/ui/button";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 import { toast } from "sonner";
 import { saveResponse } from "@nkps/shared/lib/table-export";
 import {
@@ -613,19 +614,17 @@ export function PtmNotesWorkbench({
                 triggerLabel="Import CSV"
                 disabled={!classId}
               />
-              <Button
+              <ProgressButton
+                pending={downloadingReport}
+                pendingLabel="Generating…"
                 variant="outline"
                 size="sm"
                 onClick={downloadReport}
                 disabled={!classId || downloadingReport}
               >
-                {downloadingReport ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <FileDown className="h-4 w-4 mr-2" />
-                )}
+                <FileDown className="h-4 w-4 mr-2" />
                 Report PDF
-              </Button>
+              </ProgressButton>
             </div>
           </div>
         </CardContent>

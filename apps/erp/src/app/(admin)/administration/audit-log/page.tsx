@@ -6,6 +6,7 @@ import { Button } from "@nkps/shared/components/ui/button";
 import { Badge } from "@nkps/shared/components/ui/badge";
 import { Label } from "@nkps/shared/components/ui/label";
 import { NativeSelect } from "@nkps/shared/components/ui/native-select";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import { History, Inbox, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -120,6 +121,29 @@ function formatWhen(iso: string): string {
   });
 }
 
+function AuditLogSkeleton() {
+  const bar = "animate-pulse rounded bg-gray-200 dark:bg-muted";
+  return (
+    <div>
+      <span className="sr-only">Loading…</span>
+      <div className="divide-y divide-gray-100 dark:divide-border">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div
+            key={i}
+            className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
+          >
+            <div className="min-w-0 flex-1">
+              <div className={`${bar} h-4 ${i % 3 === 0 ? "w-2/3" : "w-1/2"}`} />
+              <div className={`${bar} mt-2 h-4 w-1/3`} />
+            </div>
+            <div className={`${bar} hidden h-3 w-28 sm:block`} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AuditLogPage() {
   const [category, setCategory] = useState("");
   const [entries, setEntries] = useState<AuditEntry[]>([]);
@@ -201,62 +225,59 @@ export default function AuditLogPage() {
       </div>
 
       <div className="erp-table-container p-4 sm:p-6">
-        {loading ? (
-          <div className="flex items-center justify-center py-16 text-gray-500 dark:text-gray-400">
-            <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-            Loading…
-          </div>
-        ) : entries.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-gray-500 dark:text-gray-400">
-            <Inbox className="h-10 w-10 mb-2 opacity-50" />
-            <p className="text-sm">Nothing recorded yet.</p>
-          </div>
-        ) : (
-          <ul className="divide-y divide-gray-100 dark:divide-border">
-            {entries.map((e) => {
-              const { phrase, object } = describe(e);
-              const details = Object.entries(e.details ?? {})
-                .map(([k, v]) => [DETAIL_LABELS[k] ?? humanise(k), formatDetail(v)] as const)
-                .filter((pair): pair is readonly [string, string] => pair[1] !== null);
-              return (
-                <li key={e.id} className="py-3 first:pt-0 last:pb-0">
-                  <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                    <div className="min-w-0">
-                      <p className="text-sm text-navy-900 dark:text-white">
-                        <span className="font-medium">{e.actor_name}</span>{" "}
-                        <span className="text-gray-600 dark:text-gray-300">{phrase}</span>
-                        {object && (
-                          <>
-                            {" "}
-                            <span className="font-medium">{object}</span>
-                          </>
-                        )}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        {e.actor_role && (
-                          <Badge variant="outline" className="text-[10px] uppercase tracking-wide">
-                            {e.actor_role}
-                          </Badge>
-                        )}
-                        {details.map(([label, value]) => (
-                          <span key={label} className="text-xs text-gray-500 dark:text-gray-400">
-                            {label}: {value}
-                          </span>
-                        ))}
+        <SkeletonHandoff loading={loading} skeleton={<AuditLogSkeleton />}>
+          {entries.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-gray-500 dark:text-gray-400">
+              <Inbox className="h-10 w-10 mb-2 opacity-50" />
+              <p className="text-sm">Nothing recorded yet.</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-gray-100 dark:divide-border">
+              {entries.map((e) => {
+                const { phrase, object } = describe(e);
+                const details = Object.entries(e.details ?? {})
+                  .map(([k, v]) => [DETAIL_LABELS[k] ?? humanise(k), formatDetail(v)] as const)
+                  .filter((pair): pair is readonly [string, string] => pair[1] !== null);
+                return (
+                  <li key={e.id} className="py-3 first:pt-0 last:pb-0">
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                      <div className="min-w-0">
+                        <p className="text-sm text-navy-900 dark:text-white">
+                          <span className="font-medium">{e.actor_name}</span>{" "}
+                          <span className="text-gray-600 dark:text-gray-300">{phrase}</span>
+                          {object && (
+                            <>
+                              {" "}
+                              <span className="font-medium">{object}</span>
+                            </>
+                          )}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          {e.actor_role && (
+                            <Badge variant="outline" className="text-[10px] uppercase tracking-wide">
+                              {e.actor_role}
+                            </Badge>
+                          )}
+                          {details.map(([label, value]) => (
+                            <span key={label} className="text-xs text-gray-500 dark:text-gray-400">
+                              {label}: {value}
+                            </span>
+                          ))}
+                        </div>
                       </div>
+                      <time
+                        dateTime={e.at}
+                        className="shrink-0 text-xs text-gray-500 dark:text-gray-400"
+                      >
+                        {formatWhen(e.at)}
+                      </time>
                     </div>
-                    <time
-                      dateTime={e.at}
-                      className="shrink-0 text-xs text-gray-500 dark:text-gray-400"
-                    >
-                      {formatWhen(e.at)}
-                    </time>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </SkeletonHandoff>
 
         {!loading && nextBefore && (
           <div className="mt-4 flex justify-center">

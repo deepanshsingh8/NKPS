@@ -28,6 +28,8 @@ import {
   type CoverPeriod,
   type TeacherPeriod,
 } from "@/lib/teacher-timetable";
+import { PageHandoff } from "@/components/portal/PageHandoff";
+import { TeacherHomeSkeleton } from "@/components/portal/skeletons";
 
 interface TeacherStats {
   classCount: number;
@@ -304,13 +306,7 @@ export default function TeacherDashboard() {
     [todayPeriods, now]
   );
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-navy-900/20 border-t-navy-900" />
-      </div>
-    );
-  }
+  if (loading) return <PageHandoff loading skeleton={<TeacherHomeSkeleton />} />;
 
   const rawName = profile?.full_name?.trim();
   const firstName =
@@ -322,7 +318,7 @@ export default function TeacherDashboard() {
         ? "Good afternoon"
         : "Good evening";
 
-  return (
+  const content = (
     <div className="space-y-8">
       {/* Welcome */}
       <div>
@@ -680,4 +676,6 @@ export default function TeacherDashboard() {
       </div>
     </div>
   );
+
+  return <PageHandoff skeleton={<TeacherHomeSkeleton />}>{content}</PageHandoff>;
 }

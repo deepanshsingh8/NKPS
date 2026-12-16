@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Search, Info, AlertTriangle, Loader2, FileText, GraduationCap } from "lucide-react";
+import { Download, Search, Info, AlertTriangle, FileText, GraduationCap } from "lucide-react";
 import { motion } from "framer-motion";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageTransition } from "@nkps/shared/components/PageTransition";
@@ -9,6 +9,7 @@ import { SectionDivider } from "@nkps/shared/components/SectionDivider";
 import { AnimatedSection } from "@nkps/shared/components/AnimatedSection";
 import { SectionHeading } from "@nkps/shared/components/SectionHeading";
 import { cn } from "@nkps/shared/lib/utils";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 import { Turnstile, useTurnstile } from "@nkps/shared/components/Turnstile";
 
 interface LookupResult {
@@ -229,31 +230,24 @@ export function TransferCertificatesPageClient() {
 
                 <Turnstile {...captcha.widgetProps} action="tc-lookup" className="mt-5" />
 
-                <button
+                <ProgressButton
                   type="submit"
-                  disabled={submitting || !captcha.ready}
+                  pending={submitting}
+                  pendingLabel="Searching…"
+                  disabled={!captcha.ready}
                   className={cn(
-                    "mt-6 inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full px-7 py-3",
+                    "mt-6 h-auto sm:h-auto w-full sm:w-auto gap-2 rounded-full border-0 px-7 sm:px-7 py-3",
                     "bg-navy-900 text-white",
                     "font-semibold text-sm shadow-sm",
-                    "transition-all duration-300",
+                    "duration-300",
                     "hover:bg-navy-800 hover:shadow-md",
-                    "disabled:opacity-60 disabled:cursor-not-allowed",
+                    !submitting && "disabled:opacity-60",
                     "active:scale-95"
                   )}
                 >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Searching...
-                    </>
-                  ) : (
-                    <>
-                      <Search className="h-4 w-4" />
-                      Find Certificate
-                    </>
-                  )}
-                </button>
+                  <Search className="h-4 w-4" />
+                  Find Certificate
+                </ProgressButton>
               </form>
             </AnimatedSection>
           )}

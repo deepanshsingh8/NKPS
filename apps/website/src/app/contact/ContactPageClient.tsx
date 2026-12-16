@@ -17,6 +17,7 @@ import {
 } from "@nkps/shared/components/SocialIcons";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 import { Turnstile, useTurnstile } from "@nkps/shared/components/Turnstile";
 import {
   Accordion,
@@ -394,14 +395,16 @@ export function ContactPageClient() {
 
                   <Turnstile {...captcha.widgetProps} action="contact" />
 
-                  <button
+                  <ProgressButton
                     type="submit"
-                    disabled={isSubmitting || !captcha.ready}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 px-8 py-3.5 font-semibold text-white shadow-lg shadow-gold-500/25 transition-all duration-300 hover:shadow-xl hover:shadow-gold-500/30 hover:brightness-110 disabled:opacity-50 disabled:hover:shadow-lg"
+                    pending={isSubmitting}
+                    pendingLabel="Sending…"
+                    disabled={!captcha.ready}
+                    className="h-auto sm:h-auto gap-2 rounded-xl border-0 bg-transparent bg-gradient-to-r from-gold-500 to-gold-400 px-8 sm:px-8 py-3.5 text-base font-semibold text-white shadow-lg shadow-gold-500/25 duration-300 hover:shadow-xl hover:shadow-gold-500/30 hover:brightness-110"
                   >
                     <Send className="h-4 w-4" />
-                    {isSubmitting ? "Sending..." : "Send Message"}
-                  </button>
+                    Send Message
+                  </ProgressButton>
                 </form>
               </div>
             </AnimatedSection>

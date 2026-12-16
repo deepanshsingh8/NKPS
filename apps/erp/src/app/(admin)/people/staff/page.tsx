@@ -40,14 +40,17 @@ import {
 } from "@nkps/shared/components/ui/data-table";
 import { TableExportButton } from "@nkps/shared/components/ui/table-export-button";
 import { Checkbox } from "@nkps/shared/components/ui/checkbox";
+import { confirmAction } from "@nkps/shared/components/ui/confirm-action";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
+import { Switch } from "@nkps/shared/components/ui/switch";
+import { TableSkeleton } from "@/components/admin/TableSkeleton";
 import { toast } from "sonner";
 import {
   Plus,
   Trash2,
   Pencil,
   Loader2,
-  Search,
-  UserCog,
+    UserCog,
   Users,
   Upload,
   ChevronDown,
@@ -100,6 +103,7 @@ import {
   type StaffGroup,
 } from "@nkps/shared/lib/staff-roles";
 import type { StaffMember, StaffCategory } from "@nkps/shared/types";
+import { SearchInput } from "@nkps/shared/components/ui/search-input";
 
 /** A staff member's linked `teachers` row, and whether it is still active. */
 interface TeacherLink {
@@ -385,9 +389,13 @@ export default function AdminStaffPage() {
   ) => {
     if (
       !active &&
-      !confirm(
-        `Retire ${name}'s teacher record? They stop appearing in every timetable and subject-assignment dropdown. Their history is kept, and you can bring them back here.`
-      )
+      !(await confirmAction({
+        title: `Retire ${name}'s teacher record?`,
+        description:
+          "They stop appearing in every timetable and subject-assignment dropdown. Their history is kept, and you can bring them back here.",
+        confirmLabel: "Retire record",
+        hold: false,
+      }))
     ) {
       return;
     }
@@ -426,9 +434,13 @@ export default function AdminStaffPage() {
   const handleConvertToTeacher = useCallback(
     async (member: StaffMember) => {
       if (
-        !confirm(
-          `Convert "${member.name}" to a teacher? This creates a teachers record (linked to this staff entry) so they can be assigned classes/subjects, mark attendance, etc.`
-        )
+        !(await confirmAction({
+          title: `Convert "${member.name}" to a teacher?`,
+          description:
+            "This creates a teachers record (linked to this staff entry) so they can be assigned classes/subjects, mark attendance, etc.",
+          confirmLabel: "Convert to teacher",
+          hold: false,
+        }))
       ) {
         return;
       }
@@ -467,9 +479,12 @@ export default function AdminStaffPage() {
       const role = staffPortalRole(member.category);
       const roleLabel = role === "teacher" ? "teacher" : "staff";
       if (
-        !confirm(
-          `Create a ${roleLabel} login for "${member.name}"? A welcome email with a link to set their password will be sent to ${member.email}.`
-        )
+        !(await confirmAction({
+          title: `Create a ${roleLabel} login for "${member.name}"?`,
+          description: `A welcome email with a link to set their password will be sent to ${member.email}.`,
+          confirmLabel: "Create login",
+          hold: false,
+        }))
       ) {
         return;
       }
@@ -756,7 +771,13 @@ export default function AdminStaffPage() {
   };
 
   const handleDelete = async (member: StaffMember) => {
-    if (!confirm(`Remove "${member.name}" from staff? This cannot be undone.`)) {
+    if (
+      !(await confirmAction({
+        title: `Remove "${member.name}" from staff?`,
+        description: "This cannot be undone.",
+        confirmLabel: "Remove staff member",
+      }))
+    ) {
       return;
     }
 
@@ -904,9 +925,11 @@ export default function AdminStaffPage() {
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return;
     if (
-      !confirm(
-        `Delete ${selectedIds.size} staff member${selectedIds.size === 1 ? "" : "s"}? This cannot be undone.`
-      )
+      !(await confirmAction({
+        title: `Delete ${selectedIds.size} staff member${selectedIds.size === 1 ? "" : "s"}?`,
+        description: "This cannot be undone.",
+        confirmLabel: `Delete ${selectedIds.size} staff member${selectedIds.size === 1 ? "" : "s"}`,
+      }))
     )
       return;
 
@@ -1016,16 +1039,7 @@ export default function AdminStaffPage() {
       )}
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input
-            placeholder="Search by name or subject..."
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setSelectedIds(new Set()); }}
-            className="pl-9"
-          />
-        </div>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <Select
           value={filterCategory}
           onValueChange={(val) => { if (val) { setFilterCategory(val as StaffCategory | "all"); setSelectedIds(new Set()); } }}
@@ -1042,15 +1056,22 @@ export default function AdminStaffPage() {
           </SelectContent>
         </Select>
         <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-          <Checkbox
+          <Switch
             checked={showInactive}
-            onCheckedChange={(v: boolean) => {
-              setShowInactive(v === true);
+            onCheckedChange={(v) => {
+              setShowInactive(v);
               setSelectedIds(new Set());
             }}
           />
           Show inactive
         </label>
+        <SearchInput
+          className="sm:ml-auto"
+          placeholder="Search staff…"
+          hint="Search by name or subject…"
+          value={search}
+          onValueChange={(v) => { setSearch(v); setSelectedIds(new Set()); }}
+        />
       </div>
 
       {/* Stats */}
@@ -1107,258 +1128,259 @@ export default function AdminStaffPage() {
       )}
 
       {/* Table */}
-      {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-          <Users className="h-10 w-10 mb-3" />
-          <p className="text-sm font-medium">
-            {groupStaff.length === 0 ? "Nobody on this tab yet" : "No results found"}
-          </p>
-          <p className="text-xs mt-1">
-            {groupStaff.length === 0
-              ? "Click 'Add Staff' to get started"
-              : "Try adjusting your search or filter"}
-          </p>
-        </div>
-      ) : (
-        <div>
-          <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-            <TableFilterSummary
-              ctl={table}
-              total={filtered.length}
-              shown={visible.length}
-              className="mb-0 mr-auto"
-            />
-            <TableExportButton
-              ctl={table}
-              filename="staff"
-              title="Staff"
-              featureKey="staff"
-            />
+      <SkeletonHandoff
+        loading={loading}
+        skeleton={<TableSkeleton columns={8} toolbar className="rounded-lg border" />}
+      >
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+            <Users className="h-10 w-10 mb-3" />
+            <p className="text-sm font-medium">
+              {groupStaff.length === 0 ? "Nobody on this tab yet" : "No results found"}
+            </p>
+            <p className="text-xs mt-1">
+              {groupStaff.length === 0
+                ? "Click 'Add Staff' to get started"
+                : "Try adjusting your search or filter"}
+            </p>
           </div>
-          <div className="border rounded-lg overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">
-                  <Checkbox
-                    checked={visible.length > 0 && selectedIds.size === visible.length}
-                    onCheckedChange={toggleSelectAll}
-                  />
-                </TableHead>
-                <TableHead className="w-16">Photo</TableHead>
-                <SortFilterHead ctl={table} col="name" />
-                <SortFilterHead ctl={table} col="subject" />
-                <SortFilterHead ctl={table} col="category" />
-                <SortFilterHead ctl={table} col="email" />
-                <SortFilterHead ctl={table} col="phone" />
-                <SortFilterHead ctl={table} col="is_active" />
-                {showsTeacherRecords && (
-                  <SortFilterHead ctl={table} col="teacher_record" />
-                )}
-                <TableHead className="w-24 text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visible.length === 0 && (
+        ) : (
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+              <TableFilterSummary
+                ctl={table}
+                total={filtered.length}
+                shown={visible.length}
+                className="mb-0 mr-auto"
+              />
+              <TableExportButton
+                ctl={table}
+                filename="staff"
+                title="Staff"
+                featureKey="staff"
+              />
+            </div>
+            <div className="border rounded-lg overflow-hidden">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={showsTeacherRecords ? 10 : 9} className="py-10 text-center text-gray-500 dark:text-gray-400">
-                    No staff match the column filters.
-                  </TableCell>
-                </TableRow>
-              )}
-              {visible.map((member) => (
-                <TableRow key={member.id} className={selectedIds.has(member.id) ? "bg-red-50/50" : undefined}>
-                  <TableCell>
+                  <TableHead className="w-10">
                     <Checkbox
-                      checked={selectedIds.has(member.id)}
-                      onCheckedChange={() => toggleSelection(member.id)}
+                      checked={visible.length > 0 && selectedIds.size === visible.length}
+                      onCheckedChange={toggleSelectAll}
                     />
-                  </TableCell>
-                  <TableCell>
-                    <StaffAvatar name={member.name} photoUrl={member.photo_url} />
-                  </TableCell>
-                  <TableCell>
-                    {/* The name opens the full read-only profile; Edit stays
-                        on the actions side so viewing never risks a change. */}
-                    <button
-                      type="button"
-                      onClick={() => setDetailMember(member)}
-                      className="text-left font-medium text-navy-900 hover:text-blue-600 hover:underline underline-offset-2 dark:text-gray-100 dark:hover:text-blue-400"
-                    >
-                      {member.name}
-                    </button>
-                  </TableCell>
-                  <TableCell className="text-gray-500">{member.subject}</TableCell>
-                  <TableCell>
-                    <Badge variant="secondary">
-                      {staffCategoryLabel(member.category)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-gray-500">
-                    {member.email || "—"}
-                  </TableCell>
-                  <TableCell className="text-gray-500">
-                    {member.phone || "—"}
-                  </TableCell>
-                  <TableCell>
-                    {member.is_active ? (
-                      "Yes"
-                    ) : (
-                      <span className="text-gray-400">No</span>
-                    )}
-                  </TableCell>
-                  {/* Can this person be given classes and timetable periods?
-                      Separate from Active above, which is about employment. */}
+                  </TableHead>
+                  <TableHead className="w-16">Photo</TableHead>
+                  <SortFilterHead ctl={table} col="name" />
+                  <SortFilterHead ctl={table} col="subject" />
+                  <SortFilterHead ctl={table} col="category" />
+                  <SortFilterHead ctl={table} col="email" />
+                  <SortFilterHead ctl={table} col="phone" />
+                  <SortFilterHead ctl={table} col="is_active" />
                   {showsTeacherRecords && (
+                    <SortFilterHead ctl={table} col="teacher_record" />
+                  )}
+                  <TableHead className="w-24 text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={showsTeacherRecords ? 10 : 9} className="py-10 text-center text-gray-500 dark:text-gray-400">
+                      No staff match the column filters.
+                    </TableCell>
+                  </TableRow>
+                )}
+                {visible.map((member) => (
+                  <TableRow key={member.id} className={selectedIds.has(member.id) ? "bg-red-50/50" : undefined}>
                     <TableCell>
-                      {(() => {
-                        const link = teacherByStaffId.get(member.id);
-                        if (!link) {
-                          return (
-                            <span className="text-xs text-gray-400 dark:text-gray-500">
-                              Not created
+                      <Checkbox
+                        checked={selectedIds.has(member.id)}
+                        onCheckedChange={() => toggleSelection(member.id)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <StaffAvatar name={member.name} photoUrl={member.photo_url} />
+                    </TableCell>
+                    <TableCell>
+                      {/* The name opens the full read-only profile; Edit stays
+                          on the actions side so viewing never risks a change. */}
+                      <button
+                        type="button"
+                        onClick={() => setDetailMember(member)}
+                        className="text-left font-medium text-navy-900 hover:text-blue-600 hover:underline underline-offset-2 dark:text-gray-100 dark:hover:text-blue-400"
+                      >
+                        {member.name}
+                      </button>
+                    </TableCell>
+                    <TableCell className="text-gray-500">{member.subject}</TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">
+                        {staffCategoryLabel(member.category)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-gray-500">
+                      {member.email || "—"}
+                    </TableCell>
+                    <TableCell className="text-gray-500">
+                      {member.phone || "—"}
+                    </TableCell>
+                    <TableCell>
+                      {member.is_active ? (
+                        "Yes"
+                      ) : (
+                        <span className="text-gray-400">No</span>
+                      )}
+                    </TableCell>
+                    {/* Can this person be given classes and timetable periods?
+                        Separate from Active above, which is about employment. */}
+                    {showsTeacherRecords && (
+                      <TableCell>
+                        {(() => {
+                          const link = teacherByStaffId.get(member.id);
+                          if (!link) {
+                            return (
+                              <span className="text-xs text-gray-400 dark:text-gray-500">
+                                Not created
+                              </span>
+                            );
+                          }
+                          return link.is_active ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Badge className="bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
+                                Active
+                              </Badge>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setTeacherActive(link, member.name, false)
+                                }
+                                disabled={convertingId === link.id}
+                                className="text-[11px] text-gray-500 underline underline-offset-2 hover:text-red-700 disabled:opacity-50 dark:text-gray-400 dark:hover:text-red-400"
+                              >
+                                Retire
+                              </button>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Badge
+                                variant="outline"
+                                className="text-gray-500 dark:text-gray-400"
+                              >
+                                Retired
+                                {link.date_of_leaving
+                                  ? ` ${link.date_of_leaving}`
+                                  : ""}
+                              </Badge>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setTeacherActive(link, member.name, true)
+                                }
+                                disabled={convertingId === link.id}
+                                className="text-[11px] text-gray-500 underline underline-offset-2 hover:text-navy-900 disabled:opacity-50 dark:text-gray-400 dark:hover:text-white"
+                              >
+                                Bring back
+                              </button>
                             </span>
                           );
-                        }
-                        return link.is_active ? (
-                          <span className="inline-flex items-center gap-1.5">
-                            <Badge className="bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
-                              Active
-                            </Badge>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setTeacherActive(link, member.name, false)
-                              }
-                              disabled={convertingId === link.id}
-                              className="text-[11px] text-gray-500 underline underline-offset-2 hover:text-red-700 disabled:opacity-50 dark:text-gray-400 dark:hover:text-red-400"
-                            >
-                              Retire
-                            </button>
+                        })()}
+                      </TableCell>
+                    )}
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        {/* Portal login (admins only, and only for categories
+                            that get a login — bus drivers/peons don't):
+                            - green check when a login already exists;
+                            - "Create login" action when there's an email;
+                            - a muted "No email" hint when there isn't, so the
+                              missing action is explained rather than just absent. */}
+                        {hasLogin(member) ? (
+                          <span
+                            title="Has a portal login"
+                            className="inline-flex h-9 w-9 items-center justify-center text-green-600 dark:text-green-400"
+                          >
+                            <UserCheck className="h-4 w-4" />
                           </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5">
-                            <Badge
-                              variant="outline"
-                              className="text-gray-500 dark:text-gray-400"
+                        ) : isAdmin && staffPortalRole(member.category) !== null ? (
+                          member.email?.trim() ? (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleCreateLogin(member)}
+                              disabled={creatingLoginId === member.id}
+                              aria-label="Create login"
+                              title={`Create ${
+                                staffPortalRole(member.category) === "teacher"
+                                  ? "teacher"
+                                  : "staff"
+                              } login (emails a set-password link)`}
+                              className="text-green-600 dark:text-green-400 hover:text-green-700 hover:bg-green-50"
                             >
-                              Retired
-                              {link.date_of_leaving
-                                ? ` ${link.date_of_leaving}`
-                                : ""}
-                            </Badge>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setTeacherActive(link, member.name, true)
-                              }
-                              disabled={convertingId === link.id}
-                              className="text-[11px] text-gray-500 underline underline-offset-2 hover:text-navy-900 disabled:opacity-50 dark:text-gray-400 dark:hover:text-white"
+                              {creatingLoginId === member.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <UserPlus className="h-4 w-4" />
+                              )}
+                            </Button>
+                          ) : (
+                            <span
+                              title="Add an email (Edit) to create a login"
+                              className="whitespace-nowrap px-1 text-[11px] italic text-gray-400"
                             >
-                              Bring back
-                            </button>
-                          </span>
-                        );
-                      })()}
-                    </TableCell>
-                  )}
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {/* Portal login (admins only, and only for categories
-                          that get a login — bus drivers/peons don't):
-                          - green check when a login already exists;
-                          - "Create login" action when there's an email;
-                          - a muted "No email" hint when there isn't, so the
-                            missing action is explained rather than just absent. */}
-                      {hasLogin(member) ? (
-                        <span
-                          title="Has a portal login"
-                          className="inline-flex h-9 w-9 items-center justify-center text-green-600 dark:text-green-400"
-                        >
-                          <UserCheck className="h-4 w-4" />
-                        </span>
-                      ) : isAdmin && staffPortalRole(member.category) !== null ? (
-                        member.email?.trim() ? (
+                              No email
+                            </span>
+                          )
+                        ) : null}
+                        {/* Convert-to-teacher: only for teaching categories that
+                            aren't already linked to a teachers row. */}
+                        {staffNeedsTeacherRecord(member.category) &&
+                          !teacherByStaffId.has(member.id) && (
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleCreateLogin(member)}
-                            disabled={creatingLoginId === member.id}
-                            aria-label="Create login"
-                            title={`Create ${
-                              staffPortalRole(member.category) === "teacher"
-                                ? "teacher"
-                                : "staff"
-                            } login (emails a set-password link)`}
-                            className="text-green-600 dark:text-green-400 hover:text-green-700 hover:bg-green-50"
+                            onClick={() => handleConvertToTeacher(member)}
+                            disabled={convertingId === member.id}
+                            aria-label="Convert to teacher"
+                            title="Convert to teacher (creates a linked teachers record)"
+                            className="text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:bg-blue-50"
                           >
-                            {creatingLoginId === member.id ? (
+                            {convertingId === member.id ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
                             ) : (
-                              <UserPlus className="h-4 w-4" />
+                              <GraduationCap className="h-4 w-4" />
                             )}
                           </Button>
-                        ) : (
-                          <span
-                            title="Add an email (Edit) to create a login"
-                            className="whitespace-nowrap px-1 text-[11px] italic text-gray-400"
-                          >
-                            No email
-                          </span>
-                        )
-                      ) : null}
-                      {/* Convert-to-teacher: only for teaching categories that
-                          aren't already linked to a teachers row. */}
-                      {staffNeedsTeacherRecord(member.category) &&
-                        !teacherByStaffId.has(member.id) && (
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => handleConvertToTeacher(member)}
-                          disabled={convertingId === member.id}
-                          aria-label="Convert to teacher"
-                          title="Convert to teacher (creates a linked teachers record)"
-                          className="text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:bg-blue-50"
+                          onClick={() => openEditDialog(member)}
+                          aria-label="Edit staff member"
+                          title="Edit"
                         >
-                          {convertingId === member.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <GraduationCap className="h-4 w-4" />
-                          )}
+                          <Pencil className="h-4 w-4" />
                         </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openEditDialog(member)}
-                        aria-label="Edit staff member"
-                        title="Edit"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(member)}
-                        aria-label="Delete staff member"
-                        className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(member)}
+                          aria-label="Delete staff member"
+                          className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                          title="Delete"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </SkeletonHandoff>
 
       {/* Add / Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

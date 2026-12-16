@@ -18,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@nkps/shared/components/ui/table";
-import { CreditCard, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
+import { CreditCard, CheckCircle, AlertCircle } from "lucide-react";
 import {
   computeDuesBreakdown,
   resolveBillingCutoff,
@@ -39,6 +39,8 @@ import type {
   TransportDirection,
   EffectiveFeeLine,
 } from "@nkps/shared/types";
+import { PageHandoff } from "@/components/portal/PageHandoff";
+import { FeesSkeleton } from "@/components/portal/skeletons";
 
 const formatCurrency = (amount: number) =>
   new Intl.NumberFormat("en-IN", {
@@ -256,13 +258,7 @@ export default function StudentFeesPage() {
     fetchData();
   }, []);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-navy-900 dark:text-white" />
-      </div>
-    );
-  }
+  if (loading) return <PageHandoff loading skeleton={<FeesSkeleton />} />;
 
   // Two different questions, so two different totals:
   //   totalFees      — the whole year's obligation (annualized).
@@ -314,7 +310,7 @@ export default function StudentFeesPage() {
       .filter((id): id is string => Boolean(id))
   );
 
-  return (
+  const content = (
     <div className="space-y-8">
       <div>
         <h1 className="font-heading text-2xl font-bold text-navy-900 dark:text-white">
@@ -502,4 +498,6 @@ export default function StudentFeesPage() {
       </Card>
     </div>
   );
+
+  return <PageHandoff skeleton={<FeesSkeleton />}>{content}</PageHandoff>;
 }

@@ -31,6 +31,8 @@ import { toast } from "sonner";
 import { Save, Loader2, Sparkles } from "lucide-react";
 import { formatClassName } from "@nkps/shared/lib/utils";
 import type { Class, ExamType } from "@nkps/shared/types";
+import { PageHandoff } from "@/components/portal/PageHandoff";
+import { PickerSkeleton } from "@/components/portal/skeletons";
 
 interface EnrolledStudent {
   student_id: string;
@@ -428,15 +430,9 @@ export default function TeacherNonScholasticPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
-  }
+  if (loading) return <PageHandoff loading skeleton={<PickerSkeleton fields={3} />} />;
 
-  return (
+  const content = (
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-bold text-navy-900 dark:text-white">
@@ -641,4 +637,6 @@ export default function TeacherNonScholasticPage() {
       )}
     </div>
   );
+
+  return <PageHandoff skeleton={<PickerSkeleton fields={3} />}>{content}</PageHandoff>;
 }
