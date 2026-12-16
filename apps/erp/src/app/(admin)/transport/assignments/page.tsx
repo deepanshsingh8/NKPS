@@ -64,6 +64,8 @@ import type {
   TransportDirection,
 } from "@nkps/shared/types";
 import { SearchInput } from "@nkps/shared/components/ui/search-input";
+import { classSortIndex } from "@nkps/shared/lib/constants";
+import { ClassSelect } from "@/components/ClassSelect";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -374,15 +376,15 @@ export default function StudentTransportAssignmentsPage() {
 
   // Class filter options derived from the loaded enrollments.
   const classOptions = useMemo(() => {
-    const m = new Map<string, string>();
+    const byId = new Map<string, NonNullable<EnrollmentRow["classes"]>>();
     enrollments.forEach((e) => {
-      if (e.classes) {
-        m.set(e.class_id, classLabel(e.classes));
-      }
+      if (e.classes) byId.set(e.class_id, e.classes);
     });
-    return Array.from(m.entries())
-      .map(([value, label]) => ({ value, label }))
-      .sort((a, b) => a.label.localeCompare(b.label));
+    return Array.from(byId, ([id, c]) => ({ id, ...c })).sort(
+      (a, b) =>
+        classSortIndex(a.name) - classSortIndex(b.name) ||
+        a.section.localeCompare(b.section)
+    );
   }, [enrollments]);
 
   const filteredEnrollments = useMemo(() => {
@@ -765,28 +767,12 @@ export default function StudentTransportAssignmentsPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center mb-4">
         <div className="w-full sm:w-56">
-          <Select
-            value={classFilter}
-            items={[
-              { value: "all", label: "All classes" },
-              ...classOptions,
-            ]}
-            onValueChange={(val) => val && setClassFilter(val)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Filter by class" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all" label="All classes">
-                All classes
-              </SelectItem>
-              {classOptions.map((c) => (
-                <SelectItem key={c.value} value={c.value} label={c.label}>
-                  {c.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <ClassSelect
+            classes={classOptions}
+            allLabel="All classes"
+            value={classFilter === "all" ? "" : classFilter}
+            onValueChange={(id) => setClassFilter(id || "all")}
+          />
         </div>
         {/* The one filter this page is opened for, as a button rather than
             two column-header selections. */}

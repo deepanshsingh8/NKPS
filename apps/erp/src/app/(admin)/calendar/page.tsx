@@ -34,11 +34,11 @@ import { Switch } from "@nkps/shared/components/ui/switch";
 import { toast } from "sonner";
 import { Plus, Trash2, Pencil, Loader2, CalendarDays } from "lucide-react";
 import { adminApi } from "@nkps/shared/lib/admin-api";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import { EVENT_TYPE_LABELS, EVENT_TYPE_COLORS } from "@nkps/shared/lib/constants/calendar";
 import type { CalendarEvent, CalendarEventType } from "@nkps/shared/types";
 import { NativeSelect } from "@nkps/shared/components/ui/native-select";
 import { TableSkeleton } from "@/components/admin/TableSkeleton";
+import { ClassSelect } from "@/components/ClassSelect";
 
 const EVENT_TYPES: CalendarEventType[] = [
   "exam",
@@ -531,20 +531,12 @@ export default function AdminCalendarPage() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs font-medium">Class (optional)</Label>
-                <NativeSelect
+                <ClassSelect
+                  classes={classes}
+                  allLabel="All classes"
                   value={newEvent.class_id}
-                  onChange={(e) =>
-                    setNewEvent({ ...newEvent, class_id: e.target.value })
-                  }
-                  className="w-full"
-                >
-                  <option value="">All Classes</option>
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {formatClassName(c)}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  onValueChange={(id) => setNewEvent({ ...newEvent, class_id: id })}
+                />
               </div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -663,20 +655,12 @@ export default function AdminCalendarPage() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs font-medium">Class (optional)</Label>
-                <NativeSelect
+                <ClassSelect
+                  classes={classes}
+                  allLabel="All classes"
                   value={editData.class_id}
-                  onChange={(e) =>
-                    setEditData({ ...editData, class_id: e.target.value })
-                  }
-                  className="w-full"
-                >
-                  <option value="">All Classes</option>
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {formatClassName(c)}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  onValueChange={(id) => setEditData({ ...editData, class_id: id })}
+                />
               </div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -42,7 +42,6 @@ import { Badge } from "@nkps/shared/components/ui/badge";
 import { toast } from "sonner";
 import { saveResponse } from "@nkps/shared/lib/table-export";
 import { Save, Loader2, Download, Info, FileText } from "lucide-react";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import { examAppliesToClass } from "@/lib/exam-level";
 import { computeGrade, type GradeBand } from "@/lib/grading";
 import { MarksImportDialog } from "@/components/MarksImportDialog";
@@ -51,6 +50,7 @@ import { gradeChip } from "@/lib/grades";
 import { PageHandoff } from "@/components/portal/PageHandoff";
 import { PickerSkeleton } from "@/components/portal/skeletons";
 import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
+import { ClassSelect } from "@/components/ClassSelect";
 
 interface EnrolledStudent {
   student_id: string;
@@ -729,22 +729,11 @@ export default function TeacherResultsPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
               <label className="text-sm font-medium text-navy-900 dark:text-white">Class</label>
-              <Select
+              <ClassSelect
+                classes={classes}
                 value={selectedClassId}
-                items={classes.map((cls) => ({ value: cls.id, label: formatClassName(cls) }))}
-                onValueChange={(val) => val && setSelectedClassId(val)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select class" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((cls) => (
-                    <SelectItem key={cls.id} value={cls.id} label={formatClassName(cls)}>
-                      {formatClassName(cls)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onValueChange={setSelectedClassId}
+              />
             </div>
 
             <div className="space-y-2">

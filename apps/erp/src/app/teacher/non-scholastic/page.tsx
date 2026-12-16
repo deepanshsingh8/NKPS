@@ -29,10 +29,10 @@ import { Button } from "@nkps/shared/components/ui/button";
 import { Badge } from "@nkps/shared/components/ui/badge";
 import { toast } from "sonner";
 import { Save, Loader2, Sparkles } from "lucide-react";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import type { Class, ExamType } from "@nkps/shared/types";
 import { PageHandoff } from "@/components/portal/PageHandoff";
 import { PickerSkeleton } from "@/components/portal/skeletons";
+import { ClassSelect } from "@/components/ClassSelect";
 
 interface EnrolledStudent {
   student_id: string;
@@ -450,25 +450,11 @@ export default function TeacherNonScholasticPage() {
               <label className="text-sm font-medium text-navy-900 dark:text-white">
                 Class
               </label>
-              <Select
+              <ClassSelect
+                classes={classes}
                 value={selectedClassId}
-                items={classes.map((cls) => ({
-                  value: cls.id,
-                  label: formatClassName(cls),
-                }))}
-                onValueChange={(v) => v && setSelectedClassId(v)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select class" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((cls) => (
-                    <SelectItem key={cls.id} value={cls.id} label={formatClassName(cls)}>
-                      {formatClassName(cls)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onValueChange={setSelectedClassId}
+              />
             </div>
 
             <div className="space-y-2">

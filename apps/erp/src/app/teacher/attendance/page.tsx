@@ -14,13 +14,6 @@ import {
 } from "@nkps/shared/components/ui/card";
 import { Input } from "@nkps/shared/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@nkps/shared/components/ui/select";
-import {
   Table,
   TableBody,
   TableCell,
@@ -41,12 +34,12 @@ import {
   CheckCircle2,
   Users,
 } from "lucide-react";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import type { AttendanceStatus } from "@nkps/shared/types";
 import { PageHandoff } from "@/components/portal/PageHandoff";
 import { PickerSkeleton, TableCardSkeleton } from "@/components/portal/skeletons";
 import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
+import { ClassSelect } from "@/components/ClassSelect";
 
 interface ClassOption {
   id: string;
@@ -289,22 +282,11 @@ export default function TeacherAttendancePage() {
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
                 Class
               </label>
-              <Select
+              <ClassSelect
+                classes={classes}
                 value={selectedClassId}
-                items={classes.map((c) => ({ value: c.id, label: formatClassName(c) }))}
-                onValueChange={(val) => val && setSelectedClassId(val)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select a class" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((c) => (
-                    <SelectItem key={c.id} value={c.id} label={formatClassName(c)}>
-                      {formatClassName(c)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onValueChange={setSelectedClassId}
+              />
             </div>
             <div className="sm:w-48">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">

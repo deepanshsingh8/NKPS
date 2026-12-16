@@ -11,10 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@nkps/shared/components/ui/select";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import { examAppliesToClass, examLevelLabel } from "@/lib/exam-level";
 import type { ExamType } from "@nkps/shared/types";
 import { useExamScope } from "./ExamScope";
+import { ClassSelect } from "@/components/ClassSelect";
 
 const ANY = "__any__";
 
@@ -106,27 +106,14 @@ function ClassPicker({ anyLabel }: { anyLabel?: string }) {
     <div className="flex items-end gap-1">
       <div className="min-w-0 flex-1">
         <ScopeField label="Class">
-          <Select
-            value={classId || (anyLabel ? ANY : "")}
-            onValueChange={(v) => v && setClassId(v === ANY ? "" : v)}
+          <ClassSelect
+            classes={classes}
+            allLabel={anyLabel}
+            value={classId}
+            onValueChange={setClassId}
             disabled={loading}
-          >
-            <SelectTrigger aria-label="Class">
-              <SelectValue placeholder={loading ? "Loading…" : "Select class"} />
-            </SelectTrigger>
-            <SelectContent>
-              {anyLabel && (
-                <SelectItem value={ANY} label={anyLabel}>
-                  {anyLabel}
-                </SelectItem>
-              )}
-              {classes.map((c) => (
-                <SelectItem key={c.id} value={c.id} label={formatClassName(c)}>
-                  {formatClassName(c)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            placeholder={loading ? "Loading…" : "Select class"}
+          />
         </ScopeField>
       </div>
       {/* The same job is done class after class. */}

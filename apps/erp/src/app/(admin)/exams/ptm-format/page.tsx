@@ -33,11 +33,11 @@ import {
   FileText,
   Star,
 } from "lucide-react";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import { useIsAdmin } from "@nkps/shared/hooks/useIsAdmin";
 import { useExamScope } from "@/components/exams/ExamScope";
 import type { Class, ExamType } from "@nkps/shared/types";
 import { Bone, FieldBones } from "@/components/exams/Bones";
+import { ClassSelect } from "@/components/ClassSelect";
 
 interface PtmFormat {
   id: string;
@@ -285,25 +285,11 @@ export default function AdminPtmFormatPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <label className="text-sm font-medium mb-1.5 block">Class</label>
-                    <Select
+                    <ClassSelect
+                      classes={classes}
                       value={genClassId}
-                      onValueChange={(v) => setGenClassId(v ?? "")}
-                      items={classes.map((c) => ({
-                        value: c.id,
-                        label: formatClassName(c),
-                      }))}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select class" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {classes.map((c) => (
-                          <SelectItem key={c.id} value={c.id} label={formatClassName(c)}>
-                            {formatClassName(c)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      onValueChange={setGenClassId}
+                    />
                   </div>
                   <div>
                     <label className="text-sm font-medium mb-1.5 block">

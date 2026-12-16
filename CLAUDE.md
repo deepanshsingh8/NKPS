@@ -178,6 +178,11 @@ only — parallel groups differ from the canonical assignment by design).
   sheet's own cap. A dialog rendered unconditionally and handed an `open` prop
   mounts on every page visit; for a heavy one, pair `next/dynamic` with
   `useMountOnceOpen` so it loads when first opened and still animates closed.
+- **Class dropdowns.** Use `<ClassSelect>` (`apps/erp/src/components`) wherever
+  a class is picked; don't map classes into a `Select` by hand. It takes class
+  rows or bare names, scrolls after ten rows and has a search. Any other long
+  list (subjects, teachers) can use the `SearchSelect` underneath it, in
+  `packages/shared`. The plain `Select` is for short, fixed lists.
 - **Styling.** Tailwind v4, custom theme: navy-900 (primary dark), blue-600
   (accent), gold-500 (secondary accent), cream-50 (backgrounds). Playfair
   Display for headings (`font-heading`), Inter for body (`font-sans`).

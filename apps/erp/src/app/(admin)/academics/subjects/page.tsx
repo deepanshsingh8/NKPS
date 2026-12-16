@@ -83,6 +83,7 @@ import { ClassSubjectsDialog } from "@/components/ClassSubjectsDialog";
 import { ClassBandPicker } from "@/components/ClassBandPicker";
 import { WingApplyDialog } from "@/components/WingApplyDialog";
 import type { Class, Subject, Teacher, Stream } from "@nkps/shared/types";
+import { ClassSelect } from "@/components/ClassSelect";
 
 type Tab = "subjects" | "assignments" | "streams" | "teachers";
 
@@ -1852,34 +1853,12 @@ export default function AdminSubjectsPage() {
                   )}
                 >
                   <div className="w-full sm:w-52">
-                    <Select
-                      value={filterClassId || "all"}
-                      items={[
-                        { value: "all", label: "All Classes" },
-                        ...classes.map((c) => ({ value: c.id, label: formatClassName(c) })),
-                      ]}
-                      onValueChange={(val) =>
-                        setFilterClassId(!val || val === "all" ? "" : val)
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="All Classes" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all" label="All Classes">
-                          All Classes
-                        </SelectItem>
-                        {classes.map((c) => (
-                          <SelectItem
-                            key={c.id}
-                            value={c.id}
-                            label={formatClassName(c)}
-                          >
-                            {formatClassName(c)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <ClassSelect
+                      classes={classes}
+                      allLabel="All classes"
+                      value={filterClassId}
+                      onValueChange={setFilterClassId}
+                    />
                   </div>
                   <div className="w-full sm:w-52">
                     <Select
