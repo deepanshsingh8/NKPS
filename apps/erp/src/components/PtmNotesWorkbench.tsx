@@ -36,7 +36,6 @@ import {
   FileDown,
   Upload,
 } from "lucide-react";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import {
   useLeaveSafely,
   useUnsavedChanges,
@@ -44,6 +43,7 @@ import {
 import { examAppliesToClass } from "@/lib/exam-level";
 import type { Class, ExamType } from "@nkps/shared/types";
 import { PtmImportDialog } from "@/components/PtmImportDialog";
+import { ClassSelect } from "@/components/ClassSelect";
 
 interface EnrolledStudent {
   student_id: string;
@@ -489,25 +489,11 @@ export function PtmNotesWorkbench({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className="text-sm font-medium mb-1.5 block">Class</label>
-              <Select
+              <ClassSelect
+                classes={classes}
                 value={classId}
-                onValueChange={(v) => setClassId(v ?? "")}
-                items={classes.map((c) => ({
-                  value: c.id,
-                  label: formatClassName(c),
-                }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select class" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((c) => (
-                    <SelectItem key={c.id} value={c.id} label={formatClassName(c)}>
-                      {formatClassName(c)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onValueChange={setClassId}
+              />
             </div>
             <div>
               <label className="text-sm font-medium mb-1.5 block">Exam</label>

@@ -26,6 +26,7 @@ import { compareScheduleRows } from "@/lib/fees";
 import { FEE_HEADS } from "@nkps/shared/types";
 import type { FeeStructure, FeeStudentType, Stream } from "@nkps/shared/types";
 import { CLASS_ORDER } from "@nkps/shared/lib/constants";
+import { ClassSelect } from "@/components/ClassSelect";
 
 // Classes carrying their own fee schedule. The school publishes one schedule
 // per class for Nursery–X and XII, and one per stream for XI — so XI alone is
@@ -622,22 +623,15 @@ export function FeeScheduleGrid() {
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <Label className="mb-2 block text-xs font-medium">Class</Label>
-                <NativeSelect
+                <ClassSelect
+                  classes={CLASS_NAMES}
                   value={selectedClass}
-                  onChange={(e) => {
-                    setClassName(e.target.value);
-                    if (!STREAM_CLASSES.includes(e.target.value)) {
-                      setStreamId("");
-                    }
+                  onValueChange={(name) => {
+                    setClassName(name);
+                    if (!STREAM_CLASSES.includes(name)) setStreamId("");
                   }}
-                  className="min-w-[160px]"
-                >
-                  {CLASS_NAMES.map((cn) => (
-                    <option key={cn} value={cn}>
-                      {cn}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  className="w-40"
+                />
               </div>
               {supportsStream && (
                 <div>

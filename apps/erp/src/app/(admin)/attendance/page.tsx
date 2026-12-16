@@ -15,13 +15,6 @@ import {
   CardTitle,
 } from "@nkps/shared/components/ui/card";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@nkps/shared/components/ui/select";
-import {
   Table,
   TableBody,
   TableCell,
@@ -43,12 +36,12 @@ import {
   XCircle,
   BarChart3,
 } from "lucide-react";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import { fetchAllRows } from "@nkps/shared/lib/fetch-all-rows";
 import { toast } from "sonner";
 import { PageHandoff } from "@/components/portal/PageHandoff";
 import { AttendanceReportSkeleton, RowsSkeleton } from "@/components/portal/skeletons";
 import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
+import { ClassSelect } from "@/components/ClassSelect";
 
 
 interface ClassOption {
@@ -380,26 +373,12 @@ export default function AdminAttendancePage() {
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
                 Class
               </label>
-              <Select
-                value={selectedClassId}
-                items={[
-                  { value: "all", label: "All Classes" },
-                  ...classes.map((c) => ({ value: c.id, label: formatClassName(c) })),
-                ]}
-                onValueChange={(val) => val && setSelectedClassId(val)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="All Classes" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Classes</SelectItem>
-                  {classes.map((c) => (
-                    <SelectItem key={c.id} value={c.id} label={formatClassName(c)}>
-                      {formatClassName(c)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ClassSelect
+                classes={classes}
+                allLabel="All classes"
+                value={selectedClassId === "all" ? "" : selectedClassId}
+                onValueChange={(id) => setSelectedClassId(id || "all")}
+              />
             </div>
             <div className="sm:w-44">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">

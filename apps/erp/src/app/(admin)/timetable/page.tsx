@@ -38,11 +38,12 @@ import { toast } from "sonner";
 import { Plus, Trash2, Loader2, Clock, CalendarRange, Info, FileDown, ChevronDown, ArrowLeft } from "lucide-react";
 import { adminApi, adminFetch } from "@nkps/shared/lib/admin-api";
 import { saveResponse } from "@nkps/shared/lib/table-export";
-import { formatClassName, formatShortDate } from "@nkps/shared/lib/utils";
+import { formatShortDate } from "@nkps/shared/lib/utils";
 import { teacherOptions } from "@nkps/shared/lib/teacher-options";
 import type { Class, Subject, Teacher, TimetablePeriod } from "@nkps/shared/types";
 import { NativeSelect } from "@nkps/shared/components/ui/native-select";
 import { ClassTimetableOverview } from "@/components/timetable/ClassTimetableOverview";
+import { ClassSelect } from "@/components/ClassSelect";
 
 function defaultDay(): number {
   const today = new Date().getDay(); // 0 = Sunday
@@ -597,22 +598,11 @@ const session = useAcademicSession();
           way to do the same thing. */}
       {selectedClassId && (
       <div className="mb-6 w-full sm:w-72">
-        <Select
+        <ClassSelect
+          classes={classes}
           value={selectedClassId}
-          items={classes.map((c) => ({ value: c.id, label: formatClassName(c) }))}
-          onValueChange={(val) => val && setSelectedClassId(val)}
-        >
-          <SelectTrigger>
-            <SelectValue placeholder="Select a class..." />
-          </SelectTrigger>
-          <SelectContent>
-            {classes.map((c) => (
-              <SelectItem key={c.id} value={c.id} label={formatClassName(c)}>
-                {formatClassName(c)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          onValueChange={setSelectedClassId}
+        />
       </div>
       )}
 

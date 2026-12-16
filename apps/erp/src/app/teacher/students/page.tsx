@@ -20,12 +20,11 @@ import {
 } from "@nkps/shared/components/ui/data-table";
 import { TableExportButton } from "@nkps/shared/components/ui/table-export-button";
 import { Users } from "lucide-react";
-import { formatClassName } from "@nkps/shared/lib/utils";
-import { NativeSelect } from "@nkps/shared/components/ui/native-select";
 import { PageHandoff } from "@/components/portal/PageHandoff";
 import { RosterSkeleton, RowsSkeleton } from "@/components/portal/skeletons";
 import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import { SearchInput } from "@nkps/shared/components/ui/search-input";
+import { ClassSelect } from "@/components/ClassSelect";
 
 interface ClassOption {
   id: string;
@@ -200,16 +199,12 @@ export default function TeacherStudentsPage() {
           ) : (
             <>
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
-                <NativeSelect
+                <ClassSelect
+                  classes={classes}
                   value={selectedClassId}
-                  onChange={(e) => setSelectedClassId(e.target.value)}
-                >
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {formatClassName(c)}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  onValueChange={setSelectedClassId}
+                  className="sm:w-56"
+                />
 
                 <SearchInput
                   className="sm:ml-auto"

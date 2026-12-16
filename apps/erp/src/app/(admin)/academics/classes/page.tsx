@@ -6,7 +6,6 @@ import { Button } from "@nkps/shared/components/ui/button";
 import { confirmAction } from "@nkps/shared/components/ui/confirm-action";
 import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import { TableSkeleton } from "@/components/admin/TableSkeleton";
-import { Input } from "@nkps/shared/components/ui/input";
 import {
   CLASS_ORDER,
   CLASS_SECTIONS,
@@ -49,6 +48,7 @@ import { describeDependencies } from "@nkps/shared/lib/row-dependencies";
 import { formatClassName } from "@nkps/shared/lib/utils";
 import { teacherOptions } from "@nkps/shared/lib/teacher-options";
 import type { Class, AcademicYear, Teacher, Stream } from "@nkps/shared/types";
+import { ClassSelect } from "@/components/ClassSelect";
 
 type RollSortKey = "name" | "admission_no" | "previous_rank";
 
@@ -472,18 +472,14 @@ export default function AdminClassesPage() {
             >
               <div className="space-y-1">
                 <Label className="text-xs font-medium">Class Name</Label>
-                <Select value={className} onValueChange={(val) => { if (val) { setClassName(val); if (!SENIOR_CLASSES.includes(val)) setStreamId(""); } }}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CLASS_ORDER.map((name) => (
-                      <SelectItem key={name} value={name}>
-                        {name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ClassSelect
+                  classes={CLASS_ORDER}
+                  value={className}
+                  onValueChange={(name) => {
+                    setClassName(name);
+                    if (!SENIOR_CLASSES.includes(name)) setStreamId("");
+                  }}
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs font-medium">Section</Label>
@@ -674,18 +670,14 @@ export default function AdminClassesPage() {
             >
               <div className="space-y-1">
                 <Label className="text-xs font-medium">Class Name</Label>
-                <Select value={className} onValueChange={(val) => { if (val) { setClassName(val); if (!SENIOR_CLASSES.includes(val)) setStreamId(""); } }}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CLASS_ORDER.map((name) => (
-                      <SelectItem key={name} value={name}>
-                        {name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ClassSelect
+                  classes={CLASS_ORDER}
+                  value={className}
+                  onValueChange={(name) => {
+                    setClassName(name);
+                    if (!SENIOR_CLASSES.includes(name)) setStreamId("");
+                  }}
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs font-medium">Section</Label>

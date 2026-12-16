@@ -55,7 +55,6 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import { toast } from "sonner";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import { computeGrade, type GradeBand } from "@/lib/grading";
 import type { Class, Subject } from "@nkps/shared/types";
 import { gradeChip } from "@/lib/grades";
@@ -63,6 +62,7 @@ import { PageHandoff } from "@/components/portal/PageHandoff";
 import { PickerSkeleton, RowsSkeleton } from "@/components/portal/skeletons";
 import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import { HoldButton } from "@nkps/shared/components/ui/hold-button";
+import { ClassSelect } from "@/components/ClassSelect";
 
 interface ClassTest {
   id: string;
@@ -676,25 +676,11 @@ export default function TeacherClassTestsPage() {
               <label className="text-sm font-medium text-navy-900 dark:text-white">
                 Class
               </label>
-              <Select
+              <ClassSelect
+                classes={classes}
                 value={selectedClassId}
-                items={classes.map((cls) => ({
-                  value: cls.id,
-                  label: formatClassName(cls),
-                }))}
-                onValueChange={(v) => v && setSelectedClassId(v)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select class" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((cls) => (
-                    <SelectItem key={cls.id} value={cls.id} label={formatClassName(cls)}>
-                      {formatClassName(cls)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onValueChange={setSelectedClassId}
+              />
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium text-navy-900 dark:text-white">

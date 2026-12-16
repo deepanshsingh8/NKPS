@@ -120,6 +120,7 @@ import { ImportHistoryPanel } from "@/components/ImportHistoryPanel";
 import { FeeScheduleGrid } from "./FeeScheduleGrid";
 import { NativeSelect } from "@nkps/shared/components/ui/native-select";
 import { SearchInput } from "@nkps/shared/components/ui/search-input";
+import { ClassSelect } from "@/components/ClassSelect";
 
 // The class list is CLASS_ORDER from shared constants. It used to be
 // retyped in this file (and two others), which is three places for the
@@ -3615,17 +3616,13 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                 <CardContent>
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-3">
-                      <NativeSelect
+                      <ClassSelect
+                        classes={CLASS_NAMES}
+                        allLabel="All classes"
                         value={classFilter}
-                        onChange={(e) => setClassFilter(e.target.value)}
-                      >
-                        <option value="">All Classes</option>
-                        {CLASS_NAMES.map((cn) => (
-                          <option key={cn} value={cn}>
-                            {cn}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                        onValueChange={setClassFilter}
+                        className="sm:w-56"
+                      />
                     </div>
                     <Button
                       className="bg-navy-900 hover:bg-navy-800 text-white dark:bg-gold-500 dark:hover:bg-gold-400 dark:text-navy-900"
@@ -3836,26 +3833,21 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
             <CardContent>
               {/* Class picker + name filter */}
               <div className="flex flex-col sm:flex-row sm:items-end gap-3 mb-6">
-                <div>
+                <div className="w-full sm:w-auto">
                   <Label className="mb-2 block text-xs font-medium">
                     Class
                   </Label>
-                  <NativeSelect
+                  <ClassSelect
+                    classes={classesList}
+                    allLabel="All classes"
                     value={paymentsClassId}
-                    onChange={(e) => {
-                      setPaymentsClassId(e.target.value);
+                    onValueChange={(id) => {
+                      setPaymentsClassId(id);
                       closeStudent();
                       setClassStudentSearch("");
                     }}
-                    className="block min-w-[220px]"
-                  >
-                    <option value="">All classes</option>
-                    {classesList.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {formatClassName(c)}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    className="sm:w-56"
+                  />
                 </div>
                 <div className="flex-1">
                   <Label
@@ -4476,20 +4468,15 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                 )}
               </div>
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
-                <div>
+                <div className="w-full sm:w-auto">
                   <Label className="text-xs font-medium">Class</Label>
-                  <NativeSelect
+                  <ClassSelect
+                    classes={classesList}
+                    allLabel="All classes"
                     value={duesClassId}
-                    onChange={(e) => setDuesClassId(e.target.value)}
-                    className="block mt-1 min-w-[220px]"
-                  >
-                    <option value="">All classes</option>
-                    {classesList.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {formatClassName(c)}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    onValueChange={setDuesClassId}
+                    className="mt-1 sm:w-56"
+                  />
                 </div>
                 <label className="flex items-center gap-2 text-sm mt-1 sm:mt-5">
                   <Checkbox
@@ -4682,25 +4669,19 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs font-medium">Class</Label>
-                <NativeSelect
+                <ClassSelect
+                  classes={CLASS_NAMES}
                   value={structureForm.class_name}
-                  onChange={(e) =>
+                  onValueChange={(name) =>
                     setStructureForm({
                       ...structureForm,
-                      class_name: e.target.value,
-                      stream_id: STREAM_CLASSES.includes(e.target.value)
+                      class_name: name,
+                      stream_id: STREAM_CLASSES.includes(name)
                         ? structureForm.stream_id
                         : "",
                     })
                   }
-                  className="w-full"
-                >
-                  {CLASS_NAMES.map((cn) => (
-                    <option key={cn} value={cn}>
-                      {cn}
-                    </option>
-                  ))}
-                </NativeSelect>
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs font-medium">Fee Type</Label>

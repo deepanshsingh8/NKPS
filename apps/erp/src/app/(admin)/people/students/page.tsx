@@ -133,6 +133,7 @@ import { useAcademicSession } from "@nkps/shared/lib/hooks/use-academic-session"
 import { MIN_CORRECTION_REASON } from "@/lib/historical-correction";
 import type { Student, Stream, EnrollmentStatus } from "@nkps/shared/types";
 import { SearchInput } from "@nkps/shared/components/ui/search-input";
+import { ClassSelect } from "@/components/ClassSelect";
 
 interface ClassOption {
   id: string;
@@ -2054,23 +2055,13 @@ export default function AdminStudentsPage() {
       <div className="erp-table-container p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-6">
           <div className="w-full sm:w-auto">
-            <Select
-              value={selectedClassId || "all"}
-              items={[{ value: "all", label: "All Classes" }, ...classes.map((c) => ({ value: c.id, label: classLabel(c) }))]}
-              onValueChange={(val) => setSelectedClassId(!val || val === "all" ? "" : val)}
-            >
-              <SelectTrigger className="h-10">
-                <SelectValue placeholder="All Classes" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Classes</SelectItem>
-                {classes.map((c) => (
-                  <SelectItem key={c.id} value={c.id} label={classLabel(c)}>
-                    {classLabel(c)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ClassSelect
+              classes={classes}
+              allLabel="All classes"
+              value={selectedClassId}
+              onValueChange={setSelectedClassId}
+              className="sm:w-52"
+            />
           </div>
           <div className="flex items-center">
             <Badge variant="secondary" className="bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300">
@@ -2914,36 +2905,14 @@ export default function AdminStudentsPage() {
                 <Label className="text-xs font-medium">
                   Reactivate Class (optional)
                 </Label>
-                <Select
+                <ClassSelect
+                  classes={classes}
                   value={revertForm.reactivate_class_id}
-                  items={classes
-                    .filter(
-                      (c) =>
-                        !revertForm.reactivate_academic_year_id ||
-                        true /* class list isn't year-filtered here; keep flexible */
-                    )
-                    .map((c) => ({
-                      value: c.id,
-                      label: formatClassName(c),
-                    }))}
-                  onValueChange={(v) =>
-                    setRevertForm((p) => ({
-                      ...p,
-                      reactivate_class_id: v ?? "",
-                    }))
+                  onValueChange={(id) =>
+                    setRevertForm((p) => ({ ...p, reactivate_class_id: id }))
                   }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Pick class (optional)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {classes.map((c) => (
-                      <SelectItem key={c.id} value={c.id} label={formatClassName(c)}>
-                        {formatClassName(c)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  placeholder="Pick class (optional)"
+                />
               </div>
             </div>
           </div>

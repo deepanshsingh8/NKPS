@@ -57,7 +57,6 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import { toast } from "sonner";
-import { formatClassName } from "@nkps/shared/lib/utils";
 import { computeGrade, type GradeBand } from "@/lib/grading";
 import {
   ExamPageHeader,
@@ -69,6 +68,7 @@ import { useExamScope, useUnsavedChanges } from "@/components/exams/ExamScope";
 import type { Subject } from "@nkps/shared/types";
 import { gradeChip } from "@/lib/grades";
 import { TableBones } from "@/components/exams/Bones";
+import { ClassSelect } from "@/components/ClassSelect";
 
 interface ClassTest {
   id: string;
@@ -863,35 +863,12 @@ export default function AdminClassTestsPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Class</Label>
-                  <Select
+                  <ClassSelect
+                    classes={classes}
                     value={form.class_id}
-                    items={classes.map((cls) => ({
-                      value: cls.id,
-                      label: formatClassName(cls),
-                    }))}
-                    onValueChange={(v) =>
-                      setForm({
-                        ...form,
-                        class_id: v ?? "",
-                        subject_id: "",
-                      })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Pick class" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {classes.map((cls) => (
-                        <SelectItem
-                          key={cls.id}
-                          value={cls.id}
-                          label={formatClassName(cls)}
-                        >
-                          {formatClassName(cls)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    onValueChange={(id) => setForm({ ...form, class_id: id, subject_id: "" })}
+                    placeholder="Pick class"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label>Subject</Label>
