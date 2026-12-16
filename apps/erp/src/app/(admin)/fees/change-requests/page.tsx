@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { adminFetch } from "@nkps/shared/lib/admin-api";
 import { Button } from "@nkps/shared/components/ui/button";
+import { confirmAction } from "@nkps/shared/components/ui/confirm-action";
+import { GlideIndicator } from "@nkps/shared/components/ui/glide-indicator";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import { Badge } from "@nkps/shared/components/ui/badge";
 import { Checkbox } from "@nkps/shared/components/ui/checkbox";
 import { Card, CardContent } from "@nkps/shared/components/ui/card";
@@ -437,17 +440,21 @@ export default function FeeChangeRequestsPage() {
     const verb = action === "approve" ? "Approve and apply" : "Reject";
     const offPage = ids.filter((id) => !pageIdSet.has(id)).length;
     if (
-      !window.confirm(
-        `${verb} ${ids.length} request${ids.length === 1 ? "" : "s"}?${
+      !(await confirmAction({
+        title: `${verb} ${ids.length} request${ids.length === 1 ? "" : "s"}?`,
+        description: `${
           offPage > 0
-            ? ` ${offPage} of them ${offPage === 1 ? "is" : "are"} on other pages.`
+            ? `${offPage} of them ${offPage === 1 ? "is" : "are"} on other pages. `
             : ""
-        } ${
+        }${
           action === "approve"
             ? "Each one is checked again before it is applied."
             : "The requester sees each rejection and its note."
-        }`
-      )
+        }`,
+        confirmLabel: `${verb} ${ids.length}`,
+        // A rejected request can't be put back in the queue, only filed again.
+        hold: action === "reject",
+      }))
     ) {
       return;
     }
@@ -531,15 +538,21 @@ export default function FeeChangeRequestsPage() {
       ? `${action === "approve" ? "Approving" : "Rejecting"}… ${bulkProgress.done}/${bulkProgress.total}`
       : idle;
 
-  const renderTable = () => {
-    if (loading) {
-      return (
-        <div className="flex items-center justify-center py-16 text-gray-500">
-          <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-          Loading…
-        </div>
-      );
-    }
+  const renderTable = () => (
+    <SkeletonHandoff
+      loading={loading}
+      skeleton={
+        <RequestsSkeleton
+          compact={view === "compact"}
+          bulkBar={activeTab === "pending" && isAdminCaller}
+        />
+      }
+    >
+      {renderRequests}
+    </SkeletonHandoff>
+  );
+
+  const renderRequests = () => {
     if (requests.length === 0) {
       return (
         <div className="flex flex-col items-center justify-center py-16 text-gray-500 dark:text-gray-400">
@@ -906,8 +919,12 @@ export default function FeeChangeRequestsPage() {
           <div
             role="group"
             aria-label="List layout"
-            className="inline-flex rounded-lg border border-gray-200 dark:border-border p-0.5"
+            className="relative isolate inline-flex rounded-lg border border-gray-200 dark:border-border p-0.5"
           >
+            <GlideIndicator
+              activeKey={view}
+              className="rounded-md bg-navy-900 dark:bg-white"
+            />
             {(
               [
                 { value: "detailed", label: "Detailed", Icon: LayoutList },
@@ -919,10 +936,11 @@ export default function FeeChangeRequestsPage() {
                 type="button"
                 onClick={() => changeView(value)}
                 aria-pressed={view === value}
+                data-glide-active={view === value || undefined}
                 className={cn(
                   "inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-md px-3 text-sm transition-colors",
                   view === value
-                    ? "bg-navy-900 text-white dark:bg-white dark:text-navy-900"
+                    ? "text-white dark:text-navy-900"
                     : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-muted"
                 )}
               >
@@ -1186,6 +1204,40 @@ export default function FeeChangeRequestsPage() {
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function RequestsSkeleton({ compact, bulkBar }: { compact: boolean; bulkBar: boolean }) {
+  const bar = "animate-pulse rounded bg-gray-200 dark:bg-muted";
+  return (
+    <div className="space-y-2">
+      {bulkBar && <div className={cn(bar, "h-12 rounded-lg")} />}
+      {compact ? (
+        <div className="divide-y rounded-lg border bg-white dark:bg-card">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="flex h-14 items-center gap-4 px-3">
+              <div className={cn(bar, "h-4 flex-[2]")} />
+              <div className={cn(bar, "h-4 flex-1")} />
+              <div className={cn(bar, "hidden h-4 flex-1 sm:block")} />
+              <div className={cn(bar, "hidden h-4 w-24 sm:block")} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        Array.from({ length: 5 }, (_, i) => (
+          <Card key={i}>
+            <CardContent className="flex items-start justify-between gap-4 px-4 py-3">
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className={cn(bar, "h-5 w-32")} />
+                <div className={cn(bar, "h-4 w-1/2")} />
+                <div className={cn(bar, "h-4 w-3/4")} />
+              </div>
+              <div className={cn(bar, "h-8 w-24")} />
+            </CardContent>
+          </Card>
+        ))
+      )}
     </div>
   );
 }

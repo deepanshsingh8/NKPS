@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { GlideIndicator } from "@nkps/shared/components/ui/glide-indicator";
 import { cn } from "@nkps/shared/lib/utils";
 import { useSession } from "@nkps/shared/components/providers/SessionProvider";
 import { findExamTab } from "@/lib/exam-nav";
@@ -38,8 +39,14 @@ export function ExamTabs() {
   return (
     <nav
       aria-label={current.section.label}
-      className="mb-5 flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="relative isolate mb-5 flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
+      <GlideIndicator
+        activeKey={current.tab.href}
+        layoutKey={tabCount}
+        variant="underline"
+        className="bg-gold-500"
+      />
       {tabs.map(({ href, label, icon: Icon }) => {
         const active = href === current.tab.href;
         return (
@@ -48,12 +55,13 @@ export function ExamTabs() {
             ref={active ? activeRef : undefined}
             href={hrefWithScope(href)}
             prefetch={false}
+            data-glide-active={active || undefined}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors",
+              "flex min-h-11 shrink-0 items-center gap-2 px-3 text-sm font-medium whitespace-nowrap transition-colors",
               active
-                ? "border-gold-500 text-navy-900 dark:text-white"
-                : "border-transparent text-gray-500 hover:text-navy-900 dark:text-gray-400 dark:hover:text-white"
+                ? "text-navy-900 dark:text-white"
+                : "text-gray-500 hover:text-navy-900 dark:text-gray-400 dark:hover:text-white"
             )}
           >
             <Icon className="h-4 w-4 shrink-0" />

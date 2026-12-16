@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
+import { MotionConfig } from "framer-motion";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { TopBar } from "@/components/layout/TopBar";
@@ -29,11 +30,11 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   const hideChrome = isAdmin || isCms || isErp || isPortal || isStudent || isTeacher || isParent;
 
   if (hideChrome) {
-    return <>{children}</>;
+    return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
   }
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       {/* Single site-wide ambient doodle layer. Pinned to the viewport behind
           all content, it shows through the page's open cream space so every
           page/section gets the same subtle texture instead of the old, ad-hoc
@@ -45,6 +46,6 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
       <Footer />
       <ScrollToTop />
       <NkpsAgent />
-    </>
+    </MotionConfig>
   );
 }

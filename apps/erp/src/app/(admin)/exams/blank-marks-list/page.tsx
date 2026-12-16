@@ -9,8 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@nkps/shared/components/ui/select";
-import { Button } from "@nkps/shared/components/ui/button";
-import { Download, Loader2 } from "lucide-react";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
+import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { saveResponse } from "@nkps/shared/lib/table-export";
 import {
@@ -94,17 +94,15 @@ export default function AdminBlankMarksListPage() {
         title="Blank Marks List"
         description="A printable class list with an empty marks column, to fill in by hand while checking papers."
         actions={
-          <Button
+          <ProgressButton
+            pending={downloading}
+            pendingLabel="Generating…"
             onClick={handleDownload}
             disabled={!canDownload || downloading}
           >
-            {downloading ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Download className="h-4 w-4 mr-2" />
-            )}
-            {downloading ? "Generating…" : "Download PDF"}
-          </Button>
+            <Download className="h-4 w-4 mr-2" />
+            Download PDF
+          </ProgressButton>
         }
       />
       <ExamScopeBar>

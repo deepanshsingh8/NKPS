@@ -5,7 +5,7 @@ import { createClient } from "@nkps/shared/lib/supabase/client";
 import { todayISO } from "@nkps/shared/lib/date";
 import { dayOfWeekFromDate } from "@nkps/shared/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@nkps/shared/components/ui/card";
-import { Loader2, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
 import { categoricalChip } from "@nkps/shared/lib/palette";
 import {
   currentYearId,
@@ -17,6 +17,8 @@ import {
   type TeacherPeriod,
 } from "@/lib/teacher-timetable";
 import { halfDayShort, type HalfDay } from "@/lib/timetable-week";
+import { PageHandoff } from "@/components/portal/PageHandoff";
+import { TeacherTimetableSkeleton } from "@/components/portal/skeletons";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAY_NUMBERS = [1, 2, 3, 4, 5, 6]; // Monday=1 through Saturday=6
@@ -108,15 +110,9 @@ export default function TeacherTimetablePage() {
       ? covers.filter((c) => c.period?.period_number === period)
       : [];
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-navy-900 dark:text-white" />
-      </div>
-    );
-  }
+  if (loading) return <PageHandoff loading skeleton={<TeacherTimetableSkeleton />} />;
 
-  return (
+  const content = (
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-bold text-navy-900 dark:text-white">
@@ -271,4 +267,6 @@ export default function TeacherTimetablePage() {
       </Card>
     </div>
   );
+
+  return <PageHandoff skeleton={<TeacherTimetableSkeleton />}>{content}</PageHandoff>;
 }

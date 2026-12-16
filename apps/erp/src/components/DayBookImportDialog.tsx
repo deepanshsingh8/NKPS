@@ -26,6 +26,7 @@ import {
   DialogTrigger,
 } from "@nkps/shared/components/ui/dialog";
 import { Button } from "@nkps/shared/components/ui/button";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 import { Badge } from "@nkps/shared/components/ui/badge";
 import { Label } from "@nkps/shared/components/ui/label";
 import { Checkbox } from "@nkps/shared/components/ui/checkbox";
@@ -49,7 +50,6 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
-  Loader2,
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -435,10 +435,15 @@ export function DayBookImportDialog({
                 {(file.size / 1024).toFixed(0)} KB
               </span>
             </div>
-            <Button size="sm" onClick={handlePreview} disabled={previewing || !academicYearId}>
-              {previewing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            <ProgressButton
+              size="sm"
+              onClick={handlePreview}
+              pending={previewing}
+              pendingLabel="Checking file…"
+              disabled={!academicYearId}
+            >
               Preview
-            </Button>
+            </ProgressButton>
           </div>
         ) : null}
 
@@ -760,10 +765,14 @@ export function DayBookImportDialog({
 
         <DialogFooter>
           <DialogClose render={<Button variant="outline">Close</Button>} />
-          <Button onClick={handleCommit} disabled={!canCommit}>
-            {committing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          <ProgressButton
+            onClick={handleCommit}
+            pending={committing}
+            pendingLabel="Importing receipts…"
+            disabled={!canCommit}
+          >
             Import {s?.ok ? `${s.ok} receipt(s)` : ""}
-          </Button>
+          </ProgressButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

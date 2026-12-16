@@ -22,6 +22,8 @@ import {
   TableHeader,
   TableRow,
 } from "@nkps/shared/components/ui/table";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import {
   Download,
   Loader2,
@@ -36,6 +38,7 @@ import {
   ScopeField,
 } from "@/components/exams/ExamPageHeader";
 import { useExamScope } from "@/components/exams/ExamScope";
+import { Bone, TableBones } from "@/components/exams/Bones";
 
 interface TemplateOption {
   id: string;
@@ -73,7 +76,9 @@ export function AdmitCardGenerateTab({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [scheduleCheck, setScheduleCheck] = useState<ScheduleCheck | null>(null);
   const [loadingStudents, setLoadingStudents] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  const [downloading, setDownloading] = useState<"selected" | "all" | null>(
+    null
+  );
   // The row being downloaded, so a double-click can't fire two renders.
   const [downloadingOne, setDownloadingOne] = useState<string | null>(null);
 
@@ -191,7 +196,7 @@ export function AdmitCardGenerateTab({
       toast.error("Select at least one student.");
       return;
     }
-    setDownloading(true);
+    setDownloading(mode);
     try {
       const params = new URLSearchParams();
       params.set("class_id", selectedClassId);
@@ -214,7 +219,7 @@ export function AdmitCardGenerateTab({
     } catch {
       toast.error("Couldn't download the admit cards. Check your connection and try again.");
     } finally {
-      setDownloading(false);
+      setDownloading(null);
     }
   };
 
@@ -299,116 +304,120 @@ export function AdmitCardGenerateTab({
 
       {!(selectedClassId && selectedExamTypeId) ? (
         <PickFirst>Pick a class and an exam to list its students.</PickFirst>
-      ) : loadingStudents ? (
-        <div className="flex items-center justify-center h-40">
-          <Loader2 className="h-5 w-5 animate-spin" />
-        </div>
       ) : (
-        students.length === 0 && (
-          <PickFirst>No active students in this class.</PickFirst>
-        )
-      )}
-
-      {students.length > 0 && (
-        <Card className="bg-white dark:bg-card rounded-2xl">
-          <CardContent className="pt-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="text-sm text-gray-500 flex items-center gap-2">
-                <Users className="h-4 w-4" />
-                {students.length} student{students.length === 1 ? "" : "s"}
-                {selectedIds.size > 0 && ` · ${selectedIds.size} selected`}
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => downloadBulk("selected")}
-                  disabled={downloading || selectedIds.size === 0}
-                >
-                  {downloading ? (
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  ) : (
-                    <Download className="h-4 w-4 mr-2" />
-                  )}
-                  Download Selected ({selectedIds.size})
-                </Button>
-                <Button
-                  onClick={() => downloadBulk("all")}
-                  disabled={downloading}
-                  className="bg-navy-900 text-white hover:bg-navy-900/90"
-                  size="sm"
-                >
-                  {downloading ? (
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  ) : (
-                    <Download className="h-4 w-4 mr-2" />
-                  )}
-                  Download Class ({students.length})
-                </Button>
-              </div>
-            </div>
-
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-10">
-                    <Checkbox
-                      checked={allSelected}
-                      onCheckedChange={toggleAll}
-                      aria-label="Select all"
-                    />
-                  </TableHead>
-                  <TableHead className="w-14">SR</TableHead>
-                  <TableHead className="w-24">Roll</TableHead>
-                  <TableHead>Student Name</TableHead>
-                  <TableHead>Father Name</TableHead>
-                  <TableHead className="w-32">Admission No.</TableHead>
-                  <TableHead className="w-32">Phone</TableHead>
-                  <TableHead className="w-28 text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {students.map((s, idx) => (
-                  <TableRow key={s.student_id}>
-                    <TableCell>
-                      <Checkbox
-                        checked={selectedIds.has(s.student_id)}
-                        onCheckedChange={() => toggleOne(s.student_id)}
-                      />
-                    </TableCell>
-                    <TableCell className="text-xs text-gray-500">
-                      {idx + 1}
-                    </TableCell>
-                    <TableCell>{s.roll_number ?? "—"}</TableCell>
-                    <TableCell className="font-medium">{s.full_name}</TableCell>
-                    <TableCell className="text-sm text-gray-600 dark:text-gray-300">
-                      {s.father_name ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-xs">{s.admission_no}</TableCell>
-                    <TableCell className="text-xs">
-                      {s.phone ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
+        <SkeletonHandoff
+          loading={loadingStudents && students.length === 0}
+          skeleton={
+            <Card className="bg-white dark:bg-card rounded-2xl">
+              <CardContent className="space-y-3 pt-6">
+                <Bone className="ml-auto h-9 w-64 max-w-full rounded-lg sm:h-7" />
+                <TableBones rows={8} columns={6} />
+              </CardContent>
+            </Card>
+          }
+        >
+          {() =>
+            students.length === 0 ? (
+              <PickFirst>No active students in this class.</PickFirst>
+            ) : (
+              <Card className="bg-white dark:bg-card rounded-2xl">
+                <CardContent className="pt-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="text-sm text-gray-500 flex items-center gap-2">
+                      <Users className="h-4 w-4" />
+                      {students.length} student{students.length === 1 ? "" : "s"}
+                      {selectedIds.size > 0 && ` · ${selectedIds.size} selected`}
+                    </div>
+                    <div className="flex gap-2">
+                      <ProgressButton
+                        pending={downloading === "selected"}
+                        pendingLabel="Generating…"
+                        variant="outline"
                         size="sm"
-                        onClick={() => downloadOne(s)}
-                        disabled={downloadingOne === s.student_id}
-                        aria-label={`Download admit card for ${s.full_name}`}
+                        onClick={() => downloadBulk("selected")}
+                        disabled={downloading !== null || selectedIds.size === 0}
                       >
-                        {downloadingOne === s.student_id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Download className="h-3.5 w-3.5" />
-                        )}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                        <Download className="h-4 w-4 mr-2" />
+                        Download Selected ({selectedIds.size})
+                      </ProgressButton>
+                      <ProgressButton
+                        pending={downloading === "all"}
+                        pendingLabel="Generating…"
+                        onClick={() => downloadBulk("all")}
+                        disabled={downloading !== null}
+                        className="bg-navy-900 text-white hover:bg-navy-900/90"
+                        size="sm"
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        Download Class ({students.length})
+                      </ProgressButton>
+                    </div>
+                  </div>
+
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-10">
+                          <Checkbox
+                            checked={allSelected}
+                            onCheckedChange={toggleAll}
+                            aria-label="Select all"
+                          />
+                        </TableHead>
+                        <TableHead className="w-14">SR</TableHead>
+                        <TableHead className="w-24">Roll</TableHead>
+                        <TableHead>Student Name</TableHead>
+                        <TableHead>Father Name</TableHead>
+                        <TableHead className="w-32">Admission No.</TableHead>
+                        <TableHead className="w-32">Phone</TableHead>
+                        <TableHead className="w-28 text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {students.map((s, idx) => (
+                        <TableRow key={s.student_id}>
+                          <TableCell>
+                            <Checkbox
+                              checked={selectedIds.has(s.student_id)}
+                              onCheckedChange={() => toggleOne(s.student_id)}
+                            />
+                          </TableCell>
+                          <TableCell className="text-xs text-gray-500">
+                            {idx + 1}
+                          </TableCell>
+                          <TableCell>{s.roll_number ?? "—"}</TableCell>
+                          <TableCell className="font-medium">{s.full_name}</TableCell>
+                          <TableCell className="text-sm text-gray-600 dark:text-gray-300">
+                            {s.father_name ?? "—"}
+                          </TableCell>
+                          <TableCell className="text-xs">{s.admission_no}</TableCell>
+                          <TableCell className="text-xs">
+                            {s.phone ?? "—"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => downloadOne(s)}
+                              disabled={downloadingOne === s.student_id}
+                              aria-label={`Download admit card for ${s.full_name}`}
+                            >
+                              {downloadingOne === s.student_id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Download className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            )
+          }
+        </SkeletonHandoff>
       )}
 
       {activeTemplates.length === 0 && (

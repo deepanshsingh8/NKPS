@@ -6,6 +6,11 @@ import { createClient } from "@nkps/shared/lib/supabase/client";
 import { todayISO } from "@nkps/shared/lib/date";
 import { useUrlState } from "@nkps/shared/lib/hooks/use-url-state";
 import { Button } from "@nkps/shared/components/ui/button";
+import { confirmAction } from "@nkps/shared/components/ui/confirm-action";
+import { GlideIndicator } from "@nkps/shared/components/ui/glide-indicator";
+import { HoldButton } from "@nkps/shared/components/ui/hold-button";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
 import { Checkbox } from "@nkps/shared/components/ui/checkbox";
@@ -50,6 +55,7 @@ import { Card, CardContent } from "@nkps/shared/components/ui/card";
 import { toast } from "sonner";
 import Link from "next/link";
 import { Plus, Pencil, Trash2, Loader2, Search, CreditCard, Banknote, Download, ArrowLeft, ArrowRight, ChevronDown, ChevronRight, MessageSquare } from "lucide-react";
+import { TableSkeleton } from "@/components/admin/TableSkeleton";
 import { FeeReminderDialog, type FeeReminderTarget } from "@/components/messaging/FeeReminderDialog";
 import { adminApi, adminFetch } from "@nkps/shared/lib/admin-api";
 import { cn, formatClassName } from "@nkps/shared/lib/utils";
@@ -113,6 +119,7 @@ import { DayBookImportDialog } from "@/components/DayBookImportDialog";
 import { ImportHistoryPanel } from "@/components/ImportHistoryPanel";
 import { FeeScheduleGrid } from "./FeeScheduleGrid";
 import { NativeSelect } from "@nkps/shared/components/ui/native-select";
+import { SearchInput } from "@nkps/shared/components/ui/search-input";
 
 // The class list is CLASS_ORDER from shared constants. It used to be
 // retyped in this file (and two others), which is three places for the
@@ -693,10 +700,14 @@ function DuesTable({
     <>
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <div
-          className="inline-flex rounded-lg border p-0.5"
+          className="relative isolate inline-flex rounded-lg border p-0.5"
           role="group"
           aria-label="How much of the register to show"
         >
+          <GlideIndicator
+            activeKey={view}
+            className="rounded-[min(var(--radius-md),12px)] bg-primary"
+          />
           {(
             [
               ["full", "Full breakup"],
@@ -707,6 +718,8 @@ function DuesTable({
               key={value}
               size="sm"
               variant={view === value ? "default" : "ghost"}
+              className={view === value ? "bg-transparent" : undefined}
+              data-glide-active={view === value || undefined}
               onClick={() => setView(value)}
               aria-pressed={view === value}
             >
@@ -2995,7 +3008,12 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
   // structure stops appearing in dues / record-payment dropdowns without
   // discarding receipt history.
   const handleDeleteStructure = async (id: string) => {
-    if (!confirm("Delete this fee structure? This cannot be undone.")) return;
+    const ok = await confirmAction({
+      title: "Delete this fee structure?",
+      description: "This cannot be undone.",
+      confirmLabel: "Delete fee structure",
+    });
+    if (!ok) return;
 
     const result = await adminApi({
       action: "delete",
@@ -3012,9 +3030,13 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
     const blockedByFK = (result.error ?? "").toLowerCase().includes("cannot delete");
     if (
       blockedByFK &&
-      confirm(
-        "This fee has recorded payments and cannot be deleted. Deactivate it instead? It will be hidden from dues and the record-payment dialog, but receipts stay intact."
-      )
+      (await confirmAction({
+        title: "Deactivate it instead?",
+        description:
+          "This fee has recorded payments and cannot be deleted. Deactivated, it will be hidden from dues and the record-payment dialog, but receipts stay intact.",
+        confirmLabel: "Deactivate fee",
+        hold: false,
+      }))
     ) {
       const deact = await adminApi({
         action: "update",
@@ -3298,9 +3320,13 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
     }
     if (
       remove &&
-      !window.confirm(
-        "Remove this discount? The amount it covered becomes payable again on its instalment."
-      )
+      !(await confirmAction({
+        title: "Remove this discount?",
+        description: "The amount it covered becomes payable again on its instalment.",
+        confirmLabel: isEditor ? "Request removal" : "Remove discount",
+        // An editor only files a request; nothing changes until it is approved.
+        hold: !isEditor,
+      }))
     ) {
       return;
     }
@@ -3610,11 +3636,11 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                     </Button>
                   </div>
 
-                  {structuresLoading ? (
-                    <div className="flex justify-center py-12">
-                      <Loader2 className="h-6 w-6 animate-spin text-navy-900 dark:text-white" />
-                    </div>
-                  ) : feeStructures.length === 0 ? (
+                  <SkeletonHandoff
+                    loading={structuresLoading}
+                    skeleton={<TableSkeleton toolbar columns={9} />}
+                  >
+                  {() => feeStructures.length === 0 ? (
                     <p className="text-center py-12 text-gray-500 dark:text-gray-400">
                       No fee structures found.
                     </p>
@@ -3760,6 +3786,7 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                     </Table>
                     </>
                   )}
+                  </SkeletonHandoff>
                 </CardContent>
               </Card>
           </div>
@@ -3837,50 +3864,48 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                   >
                     {selectedStudent ? "Search Another Student" : "Search Students"}
                   </Label>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
-                    <Input
-                      id="payments-student-search"
-                      ref={studentSearchRef}
-                      placeholder={
-                        selectedStudent
-                          ? "Type the next student's name, admission no or father…"
-                          : "Search by name, admission no or father…"
+                  <SearchInput
+                    className="sm:w-72 sm:focus-within:w-[28rem] sm:data-filled:w-[28rem]"
+                    id="payments-student-search"
+                    ref={studentSearchRef}
+                    placeholder={selectedStudent ? "Next student…" : "Search students…"}
+                    hint={
+                      selectedStudent
+                        ? "Type the next student's name, admission no or father…"
+                        : "Search by name, admission no or father…"
+                    }
+                    value={classStudentSearch}
+                    // With a student open, the box searches for the next
+                    // one: focusing selects the old text so typing replaces
+                    // it, and the first keystroke closes this student and
+                    // brings back the matching list.
+                    onFocus={(e) => {
+                      if (selectedStudent) e.currentTarget.select();
+                    }}
+                    onValueChange={(v) => {
+                      setClassStudentSearch(v);
+                      if (selectedStudent) closeStudent();
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        setClassStudentSearch("");
+                        return;
                       }
-                      value={classStudentSearch}
-                      // With a student open, the box searches for the next
-                      // one: focusing selects the old text so typing replaces
-                      // it, and the first keystroke closes this student and
-                      // brings back the matching list.
-                      onFocus={(e) => {
-                        if (selectedStudent) e.currentTarget.select();
-                      }}
-                      onChange={(e) => {
-                        setClassStudentSearch(e.target.value);
-                        if (selectedStudent) closeStudent();
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") {
-                          setClassStudentSearch("");
-                          return;
-                        }
-                        if (e.key !== "Enter" || selectedStudent) return;
-                        // Enter opens the only match — type, Enter, record.
-                        if (!classStudentSearch.trim()) return;
-                        if (filteredClassStudents.length === 1) {
-                          e.preventDefault();
-                          void selectStudentById(filteredClassStudents[0].id);
-                        } else if (
-                          filteredClassStudents.length === 0 &&
-                          studentResults.length === 1
-                        ) {
-                          e.preventDefault();
-                          void selectStudent(studentResults[0]);
-                        }
-                      }}
-                      className="pl-10"
-                    />
-                  </div>
+                      if (e.key !== "Enter" || selectedStudent) return;
+                      // Enter opens the only match — type, Enter, record.
+                      if (!classStudentSearch.trim()) return;
+                      if (filteredClassStudents.length === 1) {
+                        e.preventDefault();
+                        void selectStudentById(filteredClassStudents[0].id);
+                      } else if (
+                        filteredClassStudents.length === 0 &&
+                        studentResults.length === 1
+                      ) {
+                        e.preventDefault();
+                        void selectStudent(studentResults[0]);
+                      }
+                    }}
+                  />
                 </div>
               </div>
 
@@ -4082,11 +4107,11 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                   <h4 className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">
                     Payment History
                   </h4>
-                  {paymentsLoading ? (
-                    <div className="flex justify-center py-8">
-                      <Loader2 className="h-5 w-5 animate-spin text-navy-900 dark:text-white" />
-                    </div>
-                  ) : studentPayments.length === 0 ? (
+                  <SkeletonHandoff
+                    loading={paymentsLoading}
+                    skeleton={<TableSkeleton toolbar columns={7} rows={4} />}
+                  >
+                  {() => studentPayments.length === 0 ? (
                     <p className="text-center py-8 text-gray-400 dark:text-gray-500 text-sm">
                       No payments recorded yet.
                     </p>
@@ -4290,15 +4315,16 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                     </Table>
                     </>
                   )}
+                  </SkeletonHandoff>
                 </>
               )}
 
               {!selectedStudent && (
-                classStudentsLoading ? (
-                  <div className="flex justify-center py-12">
-                    <Loader2 className="h-5 w-5 animate-spin text-navy-900 dark:text-white" />
-                  </div>
-                ) : filteredClassStudents.length === 0 ? (
+                <SkeletonHandoff
+                  loading={classStudentsLoading}
+                  skeleton={<TableSkeleton toolbar columns={paymentsClassId ? 4 : 5} />}
+                >
+                {() => filteredClassStudents.length === 0 ? (
                   <div className="py-12">
                     <p className="text-center text-gray-400 dark:text-gray-500 text-sm">
                       {classStudents.length === 0
@@ -4403,7 +4429,8 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                     </TableBody>
                   </Table>
                   </>
-                )
+                )}
+                </SkeletonHandoff>
               )}
 
             </CardContent>
@@ -4419,18 +4446,35 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
               {/* The basis of the figures has to be stated: a register that
                   silently mixed "owed now" with "owed by March" would name
                   every student a defaulter from day one of the session. */}
-              <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">
-                Dues are counted as of{" "}
-                <span className="font-medium">
-                  {new Date().toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                  })}
-                </span>
-                . Instalments that fall due later in the session are shown under
-                Annual Fee but are not treated as arrears.
-              </p>
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Dues are counted as of{" "}
+                  <span className="font-medium">
+                    {new Date().toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
+                  </span>
+                  . Instalments that fall due later in the session are shown under
+                  Annual Fee but are not treated as arrears.
+                </p>
+                {!duesLoading && duesRows.length > 0 && (
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Badge className="bg-red-100 dark:bg-red-950/30 text-red-700 dark:text-red-400 border-red-200">
+                      Pending:{" "}
+                      {new Intl.NumberFormat("en-IN", {
+                        style: "currency",
+                        currency: "INR",
+                        maximumFractionDigits: 0,
+                      }).format(duesSummary.totalDues)}
+                    </Badge>
+                    <Badge className="bg-green-100 dark:bg-green-950/30 text-green-700 dark:text-green-400 border-green-200">
+                      Clear: {duesSummary.clear.length}
+                    </Badge>
+                  </div>
+                )}
+              </div>
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
                 <div>
                   <Label className="text-xs font-medium">Class</Label>
@@ -4455,41 +4499,30 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                   Include students who left
                 </label>
                 {!duesLoading && duesRows.length > 0 && (
-                  <div className="flex-1 min-w-[220px]">
-                    <Label className="text-xs font-medium">Search</Label>
-                    <div className="relative mt-1">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
-                      <Input
-                        placeholder="Search by name, admission no or father…"
-                        value={duesSearch}
-                        onChange={(e) => setDuesSearch(e.target.value)}
-                        className="pl-10"
-                      />
-                    </div>
-                  </div>
-                )}
-                {!duesLoading && duesRows.length > 0 && (
-                  <div className="ml-auto flex items-center gap-2 flex-wrap">
-                    <Badge className="bg-red-100 dark:bg-red-950/30 text-red-700 dark:text-red-400 border-red-200">
-                      Pending:{" "}
-                      {new Intl.NumberFormat("en-IN", {
-                        style: "currency",
-                        currency: "INR",
-                        maximumFractionDigits: 0,
-                      }).format(duesSummary.totalDues)}
-                    </Badge>
-                    <Badge className="bg-green-100 dark:bg-green-950/30 text-green-700 dark:text-green-400 border-green-200">
-                      Clear: {duesSummary.clear.length}
-                    </Badge>
+                  <div className="w-full sm:ml-auto sm:w-auto">
+                    <Label htmlFor="dues-search" className="text-xs font-medium">Search</Label>
+                    <SearchInput
+                      id="dues-search"
+                      className="mt-1"
+                      placeholder="Search students…"
+                      hint="Search by name, admission no or father…"
+                      value={duesSearch}
+                      onValueChange={setDuesSearch}
+                    />
                   </div>
                 )}
               </div>
 
-              {duesLoading ? (
-                <div className="flex justify-center py-12">
-                  <Loader2 className="h-5 w-5 animate-spin text-navy-900 dark:text-white" />
-                </div>
-              ) : duesRows.length === 0 ? (
+              <SkeletonHandoff
+                loading={duesLoading}
+                skeleton={
+                  <>
+                    <div className="mb-5 h-8 w-64 animate-pulse rounded-lg bg-gray-200 dark:bg-muted" />
+                    <TableSkeleton toolbar columns={8} />
+                  </>
+                }
+              >
+              {() => duesRows.length === 0 ? (
                 <p className="text-center py-12 text-gray-400 dark:text-gray-500 text-sm">
                   {duesClassId
                     ? `No ${includeLeavers ? "" : "active "}enrolments for this class in the current academic year.`
@@ -4516,7 +4549,11 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                   <TabsContent value="quarters">
                     <div className="mt-3 space-y-3">
                       <div className="flex flex-wrap items-center gap-3">
-                        <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label="Count">
+                        <div className="relative isolate inline-flex rounded-lg border p-0.5" role="group" aria-label="Count">
+                          <GlideIndicator
+                            activeKey={quarterBasis}
+                            className="rounded-[min(var(--radius-md),12px)] bg-primary"
+                          />
                           {(
                             [
                               ["due", "Due till today"],
@@ -4527,6 +4564,8 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                               key={value}
                               size="sm"
                               variant={quarterBasis === value ? "default" : "ghost"}
+                              className={quarterBasis === value ? "bg-transparent" : undefined}
+                              data-glide-active={quarterBasis === value || undefined}
                               onClick={() => setQuarterBasis(value)}
                               aria-pressed={quarterBasis === value}
                             >
@@ -4611,6 +4650,7 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                   ))}
                 </Tabs>
               )}
+              </SkeletonHandoff>
             </CardContent>
           </Card>
         </div>
@@ -5126,20 +5166,14 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
               idPrefix="record"
             />
 
-            <Button
+            <ProgressButton
               onClick={handleRecordPayment}
-              disabled={paymentSubmitting}
+              pending={paymentSubmitting}
+              pendingLabel="Recording…"
               className="w-full h-10 rounded-xl font-medium bg-navy-900 hover:bg-navy-800 text-white dark:bg-gold-500 dark:hover:bg-gold-400 dark:text-navy-900"
             >
-              {paymentSubmitting ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Recording...
-                </>
-              ) : (
-                "Record Payment"
-              )}
-            </Button>
+              Record Payment
+            </ProgressButton>
           </div>
         </DialogContent>
       </Dialog>
@@ -5329,24 +5363,36 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
               </p>
             </div>
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {!mustRequestRefund && (
+              <p className="mr-auto text-xs text-gray-500 dark:text-gray-400">
+                Press and hold to confirm
+              </p>
+            )}
             <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-            <Button
-              onClick={handleRefund}
-              disabled={refundSubmitting || userRole === null || isSuperAdmin === null}
-              className="bg-amber-500 hover:bg-amber-600 text-white"
-            >
-              {refundSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  {mustRequestRefund ? "Filing request..." : "Refunding..."}
-                </>
-              ) : mustRequestRefund ? (
-                "Submit Refund Request"
-              ) : (
-                "Confirm Refund"
-              )}
-            </Button>
+            {mustRequestRefund ? (
+              <Button
+                onClick={handleRefund}
+                disabled={refundSubmitting || userRole === null || isSuperAdmin === null}
+                className="bg-amber-500 hover:bg-amber-600 text-white"
+              >
+                {refundSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Filing request...
+                  </>
+                ) : (
+                  "Submit Refund Request"
+                )}
+              </Button>
+            ) : (
+              <HoldButton
+                onConfirm={handleRefund}
+                disabled={refundSubmitting || userRole === null || isSuperAdmin === null}
+              >
+                {refundSubmitting ? "Refunding..." : "Confirm Refund"}
+              </HoldButton>
+            )}
           </div>
         </DialogContent>
       </Dialog>
@@ -5371,7 +5417,11 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
             <DialogTitle>Record Fee Waiver</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label="Apply to">
+            <div className="relative isolate inline-flex rounded-lg border p-0.5" role="group" aria-label="Apply to">
+              <GlideIndicator
+                activeKey={waiverMode}
+                className="rounded-[min(var(--radius-md),12px)] bg-primary"
+              />
               {(
                 [
                   ["single", "One instalment"],
@@ -5382,6 +5432,8 @@ function AdminFeesContentInner({ section }: AdminFeesContentInnerProps) {
                   key={value}
                   size="sm"
                   variant={waiverMode === value ? "default" : "ghost"}
+                  className={waiverMode === value ? "bg-transparent" : undefined}
+                  data-glide-active={waiverMode === value || undefined}
                   onClick={() => setWaiverMode(value)}
                   aria-pressed={waiverMode === value}
                 >

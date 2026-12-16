@@ -3,6 +3,9 @@
 import { useEffect, useState, useMemo } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { Button } from "@nkps/shared/components/ui/button";
+import { confirmAction } from "@nkps/shared/components/ui/confirm-action";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
+import { TableSkeleton } from "@/components/admin/TableSkeleton";
 import { Input } from "@nkps/shared/components/ui/input";
 import {
   CLASS_ORDER,
@@ -203,7 +206,14 @@ export default function AdminClassesPage() {
     const consequence = willRemove
       ? `This also removes ${willRemove}.`
       : "This also removes its subject assignments and timetable.";
-    if (!confirm(`Delete ${label}?\n\n${consequence}\n\nThis cannot be undone.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete ${label}?`,
+        description: `${consequence}\n\nThis cannot be undone.`,
+        confirmLabel: "Delete class",
+      }))
+    )
+      return;
 
     const result = await adminApi({
       action: "delete",
@@ -343,11 +353,8 @@ export default function AdminClassesPage() {
       </div>
 
       <div className="erp-table-container p-4 sm:p-6">
-        {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-gray-400 dark:text-gray-500" />
-          </div>
-        ) : classes.length === 0 ? (
+        <SkeletonHandoff loading={loading} skeleton={<TableSkeleton toolbar columns={6} />}>
+        {() => classes.length === 0 ? (
           <p className="text-center py-12 text-gray-500 dark:text-gray-400">
             No classes found. Add one to get started.
           </p>
@@ -437,6 +444,7 @@ export default function AdminClassesPage() {
           </Table>
           </>
         )}
+        </SkeletonHandoff>
       </div>
 
       {/* Edit Class Dialog */}

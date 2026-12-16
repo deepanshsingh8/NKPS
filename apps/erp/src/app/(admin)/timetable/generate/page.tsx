@@ -8,7 +8,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Button } from "@nkps/shared/components/ui/button";
 import { Label } from "@nkps/shared/components/ui/label";
 import {
   Select,
@@ -20,6 +19,7 @@ import {
 import { Loader2, Wand2, ArrowLeft, AlertTriangle } from "lucide-react";
 import { adminFetch } from "@nkps/shared/lib/admin-api";
 import { createClient } from "@nkps/shared/lib/supabase/client";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 import { formatClassName } from "@nkps/shared/lib/utils";
 import type { Class } from "@nkps/shared/types";
 import { toast } from "sonner";
@@ -236,15 +236,15 @@ export default function GenerateTimetablePage() {
       </div>
 
       <div className="flex justify-end gap-2">
-        <Button
+        <ProgressButton
           onClick={handleGenerate}
-          disabled={running}
+          pending={running}
+          pendingLabel="Generating…"
           className="bg-navy-900 hover:bg-navy-800 text-white dark:bg-gold-500 dark:hover:bg-gold-400 dark:text-navy-900"
         >
-          {running && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
           <Wand2 className="h-4 w-4 mr-1.5" />
           Generate
-        </Button>
+        </ProgressButton>
       </div>
 
       {result && (

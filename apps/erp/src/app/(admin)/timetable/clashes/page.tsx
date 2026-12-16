@@ -18,6 +18,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { adminFetch } from "@nkps/shared/lib/admin-api";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
+import { TableSkeleton } from "@/components/admin/TableSkeleton";
 import {
   Table,
   TableBody,
@@ -33,7 +35,7 @@ import {
 } from "@nkps/shared/components/ui/data-table";
 import { TableExportButton } from "@nkps/shared/components/ui/table-export-button";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2, Info, ShieldCheck, TriangleAlert, Users } from "lucide-react";
+import { ArrowLeft, Info, ShieldCheck, TriangleAlert, Users } from "lucide-react";
 import {
   accidentalClashes,
   sharedBookings,
@@ -196,11 +198,8 @@ export default function TimetableClashesPage() {
       </div>
 
       <div className="erp-table-container p-4 sm:p-6">
-        {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-gray-400 dark:text-gray-500" />
-          </div>
-        ) : view === "problems" ? (
+        <SkeletonHandoff loading={loading} skeleton={<TableSkeleton toolbar columns={4} />}>
+        {() => view === "problems" ? (
           problems.length === 0 ? (
             // The healthy state, and the message the screen mostly exists to
             // deliver.
@@ -337,6 +336,7 @@ export default function TimetableClashesPage() {
             </Table>
           </>
         )}
+        </SkeletonHandoff>
       </div>
     </div>
   );

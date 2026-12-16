@@ -18,6 +18,8 @@ import { UpcomingEvents } from "@nkps/shared/components/UpcomingEvents";
 import { StudentLinkPrompt } from "@/components/StudentLinkPrompt";
 import { getCurrentEnrollment } from "@/lib/current-enrollment";
 import type { Profile } from "@nkps/shared/types";
+import { PageHandoff } from "@/components/portal/PageHandoff";
+import { StudentHomeSkeleton } from "@/components/portal/skeletons";
 
 interface StudentStats {
   attendancePercent: number | null;
@@ -131,20 +133,14 @@ export default function StudentDashboard() {
     fetchData();
   }, []);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-navy-900/20 border-t-navy-900" />
-      </div>
-    );
-  }
+  if (loading) return <PageHandoff loading skeleton={<StudentHomeSkeleton />} />;
 
   const rawName = profile?.full_name?.trim();
   const firstName =
     rawName && !rawName.includes("@") ? rawName.split(" ")[0] : "Student";
   const greeting = new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening";
 
-  return (
+  const content = (
     <div className="space-y-8">
       {/* Welcome */}
       <div>
@@ -298,4 +294,6 @@ export default function StudentDashboard() {
       </div>
     </div>
   );
+
+  return <PageHandoff skeleton={<StudentHomeSkeleton />}>{content}</PageHandoff>;
 }

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import { Toaster } from "@nkps/shared/components/ui/sonner";
+import { ConfirmActionHost } from "@nkps/shared/components/ui/confirm-action";
 import { PWARegister } from "@nkps/shared/components/pwa/PWARegister";
 import { InstallPrompt } from "@nkps/shared/components/pwa/InstallPrompt";
 import { iconUrl } from "@nkps/shared/lib/pwa-manifest";
@@ -45,6 +46,9 @@ export const metadata: Metadata = {
     title: "NKPS Portal",
   },
   icons: {
+    // The browser-tab icon, app/icon.png. Listed by hand because Next drops
+    // the file-based one as soon as `icons` is set here.
+    icon: "/icon.png",
     // On disk since the PWA work but never referenced, so iOS was falling back
     // to a screenshot of the page for the home-screen icon.
     //
@@ -96,6 +100,7 @@ export default async function RootLayout({
       <body className="min-h-screen antialiased">
         <ThemeProvider>
           {children}
+          <ConfirmActionHost />
           <PWARegister />
           <InstallPrompt appName="NKPS Portal" />
           <Toaster position="top-right" richColors />

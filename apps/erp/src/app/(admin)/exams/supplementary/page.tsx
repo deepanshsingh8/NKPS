@@ -25,6 +25,7 @@ import {
 import { Input } from "@nkps/shared/components/ui/input";
 import { Button } from "@nkps/shared/components/ui/button";
 import { Badge } from "@nkps/shared/components/ui/badge";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import { toast } from "sonner";
 import {
   Loader2,
@@ -41,6 +42,7 @@ import {
 } from "@/components/exams/ExamPageHeader";
 import { useExamScope, useUnsavedChanges } from "@/components/exams/ExamScope";
 import type { SupplementaryEligibleResult } from "@/lib/supplementary";
+import { Bone, TableBones } from "@/components/exams/Bones";
 
 interface RowState {
   retest_marks: string;
@@ -279,178 +281,190 @@ export default function AdminSupplementaryPage() {
         </Card>
       ) : null}
 
-      {canAct && loadingData ? (
-        <div className="flex items-center justify-center h-40">
-          <Loader2 className="h-6 w-6 animate-spin text-navy-900 dark:text-gold-500" />
-        </div>
-      ) : data ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Eligibility — {data.entries.length} candidate
-              {data.entries.length === 1 ? "" : "s"}
-            </CardTitle>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Cap per student: {data.meta.max_supplementary_subjects} subject
-              {data.meta.max_supplementary_subjects === 1 ? "" : "s"} ·
-              Pass action:{" "}
-              <code>{data.meta.supplementary_pass_action}</code>
-            </p>
-          </CardHeader>
-          <CardContent>
-            {data.entries.length === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-gray-400 py-4">
-                No students currently eligible for supplementary in this
-                exam.
-              </p>
-            ) : (
-              <>
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-14">Roll</TableHead>
-                        <TableHead className="min-w-[180px]">Student</TableHead>
-                        <TableHead>Subject</TableHead>
-                        <TableHead className="w-28 text-right">
-                          Original
-                        </TableHead>
-                        <TableHead className="w-28 text-right">
-                          Pass cutoff
-                        </TableHead>
-                        <TableHead className="w-32">Retest marks</TableHead>
-                        <TableHead className="min-w-28">Out of</TableHead>
-                        <TableHead className="w-32">Outcome</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {data.entries.map((e) => {
-                        const key = `${e.student_id}|${e.subject_id}`;
-                        const r = rows[key] ?? {
-                          retest_marks: "",
-                          retest_max: String(e.max_marks),
-                          passed: false,
-                        };
-                        return (
-                          <TableRow key={key}>
-                            <TableCell className="font-medium">
-                              {e.roll_number ?? "—"}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex flex-col">
-                                <span>{e.full_name}</span>
-                                <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                                  {e.admission_no}
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell>{e.subject_name}</TableCell>
-                            <TableCell className="text-right">
-                              <span
-                                className={
-                                  e.marks_obtained < e.pass_threshold_marks
-                                    ? "text-red-600 dark:text-red-400 font-medium"
-                                    : ""
-                                }
-                              >
-                                {e.marks_obtained}/{e.max_marks}
-                              </span>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {e.pass_threshold_marks.toFixed(1)}
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                type="number"
-                                min={0}
-                                max={Number(r.retest_max) || e.max_marks}
-                                step="0.5"
-                                className="h-8 text-xs"
-                                value={r.retest_marks}
-                                onChange={(ev) => {
-                                  setUnsaved(true);
-                                  patch(key, {
-                                    retest_marks: ev.target.value,
-                                  });
-                                }}
-                                onBlur={() => autoComputePassed(key)}
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                type="number"
-                                min={0}
-                                step="0.5"
-                                className="h-8 text-xs"
-                                value={r.retest_max}
-                                onChange={(ev) => {
-                                  setUnsaved(true);
-                                  patch(key, { retest_max: ev.target.value });
-                                }}
-                                onBlur={() => autoComputePassed(key)}
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Select
-                                value={r.passed ? "passed" : "failed"}
-                                onValueChange={(v) => {
-                                  setUnsaved(true);
-                                  patch(key, { passed: v === "passed" });
-                                }}
-                              >
-                                <SelectTrigger className="h-8 text-xs">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="passed">
-                                    <span className="flex items-center gap-1">
-                                      <CheckCircle2 className="h-3 w-3 text-green-600 dark:text-green-400" />
-                                      Passed
-                                    </span>
-                                  </SelectItem>
-                                  <SelectItem value="failed">
-                                    <span className="flex items-center gap-1">
-                                      <XCircle className="h-3 w-3 text-red-600 dark:text-red-400" />
-                                      Failed
-                                    </span>
-                                  </SelectItem>
-                                </SelectContent>
-                              </Select>
-                              {e.has_attempt ? (
-                                <Badge
-                                  variant="outline"
-                                  className="text-[10px] mt-1"
-                                >
-                                  saved
-                                </Badge>
-                              ) : null}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
-
-                <div className="flex items-center justify-end mt-4">
-                  <Button onClick={handleSave} disabled={saving}>
-                    {saving ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : (
-                      <Save className="h-4 w-4 mr-2" />
-                    )}
-                    {saving ? "Saving…" : "Save retest marks"}
-                  </Button>
-                </div>
-                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-2 text-right">
-                  Passed entries are substituted into final-result computation
-                  using the configured action ({data.meta.supplementary_pass_action}).
+      <SkeletonHandoff
+        loading={canAct && loadingData}
+        skeleton={
+          <Card>
+            <CardHeader>
+              <Bone className="h-5 w-56" />
+            </CardHeader>
+            <CardContent>
+              <TableBones rows={8} columns={6} />
+            </CardContent>
+          </Card>
+        }
+      >
+        {() =>
+          data ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">
+                  Eligibility — {data.entries.length} candidate
+                  {data.entries.length === 1 ? "" : "s"}
+                </CardTitle>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  Cap per student: {data.meta.max_supplementary_subjects} subject
+                  {data.meta.max_supplementary_subjects === 1 ? "" : "s"} ·
+                  Pass action:{" "}
+                  <code>{data.meta.supplementary_pass_action}</code>
                 </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
+              </CardHeader>
+              <CardContent>
+                {data.entries.length === 0 ? (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 py-4">
+                    No students currently eligible for supplementary in this
+                    exam.
+                  </p>
+                ) : (
+                  <>
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-14">Roll</TableHead>
+                            <TableHead className="min-w-[180px]">Student</TableHead>
+                            <TableHead>Subject</TableHead>
+                            <TableHead className="w-28 text-right">
+                              Original
+                            </TableHead>
+                            <TableHead className="w-28 text-right">
+                              Pass cutoff
+                            </TableHead>
+                            <TableHead className="w-32">Retest marks</TableHead>
+                            <TableHead className="min-w-28">Out of</TableHead>
+                            <TableHead className="w-32">Outcome</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {data.entries.map((e) => {
+                            const key = `${e.student_id}|${e.subject_id}`;
+                            const r = rows[key] ?? {
+                              retest_marks: "",
+                              retest_max: String(e.max_marks),
+                              passed: false,
+                            };
+                            return (
+                              <TableRow key={key}>
+                                <TableCell className="font-medium">
+                                  {e.roll_number ?? "—"}
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex flex-col">
+                                    <span>{e.full_name}</span>
+                                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                                      {e.admission_no}
+                                    </span>
+                                  </div>
+                                </TableCell>
+                                <TableCell>{e.subject_name}</TableCell>
+                                <TableCell className="text-right">
+                                  <span
+                                    className={
+                                      e.marks_obtained < e.pass_threshold_marks
+                                        ? "text-red-600 dark:text-red-400 font-medium"
+                                        : ""
+                                    }
+                                  >
+                                    {e.marks_obtained}/{e.max_marks}
+                                  </span>
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  {e.pass_threshold_marks.toFixed(1)}
+                                </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    max={Number(r.retest_max) || e.max_marks}
+                                    step="0.5"
+                                    className="h-8 text-xs"
+                                    value={r.retest_marks}
+                                    onChange={(ev) => {
+                                      setUnsaved(true);
+                                      patch(key, {
+                                        retest_marks: ev.target.value,
+                                      });
+                                    }}
+                                    onBlur={() => autoComputePassed(key)}
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    step="0.5"
+                                    className="h-8 text-xs"
+                                    value={r.retest_max}
+                                    onChange={(ev) => {
+                                      setUnsaved(true);
+                                      patch(key, { retest_max: ev.target.value });
+                                    }}
+                                    onBlur={() => autoComputePassed(key)}
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <Select
+                                    value={r.passed ? "passed" : "failed"}
+                                    onValueChange={(v) => {
+                                      setUnsaved(true);
+                                      patch(key, { passed: v === "passed" });
+                                    }}
+                                  >
+                                    <SelectTrigger className="h-8 text-xs">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="passed">
+                                        <span className="flex items-center gap-1">
+                                          <CheckCircle2 className="h-3 w-3 text-green-600 dark:text-green-400" />
+                                          Passed
+                                        </span>
+                                      </SelectItem>
+                                      <SelectItem value="failed">
+                                        <span className="flex items-center gap-1">
+                                          <XCircle className="h-3 w-3 text-red-600 dark:text-red-400" />
+                                          Failed
+                                        </span>
+                                      </SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                  {e.has_attempt ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="text-[10px] mt-1"
+                                    >
+                                      saved
+                                    </Badge>
+                                  ) : null}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    <div className="flex items-center justify-end mt-4">
+                      <Button onClick={handleSave} disabled={saving}>
+                        {saving ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                          <Save className="h-4 w-4 mr-2" />
+                        )}
+                        {saving ? "Saving…" : "Save retest marks"}
+                      </Button>
+                    </div>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-2 text-right">
+                      Passed entries are substituted into final-result computation
+                      using the configured action ({data.meta.supplementary_pass_action}).
+                    </p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          ) : null
+        }
+      </SkeletonHandoff>
     </div>
   );
 }

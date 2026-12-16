@@ -37,15 +37,18 @@ import {
 } from "@nkps/shared/components/ui/data-table";
 import { TableExportButton } from "@nkps/shared/components/ui/table-export-button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@nkps/shared/components/ui/tabs";
+import { confirmAction } from "@nkps/shared/components/ui/confirm-action";
+import { HoldButton } from "@nkps/shared/components/ui/hold-button";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import { LinkHealthPanel } from "@/components/admin/LinkHealthPanel";
+import { TableSkeleton } from "@/components/admin/TableSkeleton";
 import { toast } from "sonner";
 import { MIN_PASSWORD_LENGTH } from "@nkps/shared/lib/password-policy";
 import {
   Plus,
   Trash2,
   Loader2,
-  Search,
-  Copy,
+    Copy,
   UserPlus,
   ShieldCheck,
   Users,
@@ -59,6 +62,7 @@ import { adminFetch } from "@nkps/shared/lib/admin-api";
 import { useIsSuperAdmin } from "@nkps/shared/hooks/useIsAdmin";
 import type { Profile, UserRole, RegistrationRequest, RegistrationStatus } from "@nkps/shared/types";
 import { EditorPermissionsDialog } from "@/components/EditorPermissionsDialog";
+import { SearchInput } from "@nkps/shared/components/ui/search-input";
 
 const ROLES: UserRole[] = ["admin", "staff", "teacher", "student", "parent"];
 
@@ -382,11 +386,23 @@ export default function AdminUsersPage() {
   const handleSuperAdminToggle = async (profile: Profile) => {
     const wanted = !profile.is_super_admin;
     if (
-      !confirm(
+      !(await confirmAction(
         wanted
-          ? `Make ${profile.full_name} a super admin? They will be able to refund fee payments and approve refund requests.`
-          : `Revoke super admin from ${profile.full_name}? They will no longer be able to refund or approve refunds.`
-      )
+          ? {
+              title: `Make ${profile.full_name} a super admin?`,
+              description:
+                "They will be able to refund fee payments and approve refund requests.",
+              confirmLabel: "Grant super admin",
+              hold: false,
+            }
+          : {
+              title: `Revoke super admin from ${profile.full_name}?`,
+              description:
+                "They will no longer be able to refund or approve refunds.",
+              confirmLabel: "Revoke super admin",
+              hold: false,
+            }
+      ))
     ) {
       return;
     }
@@ -416,9 +432,13 @@ export default function AdminUsersPage() {
   // why that trade is made.
   const handleResetPassword = async (profile: Profile) => {
     if (
-      !confirm(
-        `Reset the password for ${profile.full_name}?\n\nTheir current password stops working immediately. They will be emailed a link to set a new one, and you will be shown a temporary password to give them in person in case the email doesn't reach them.`
-      )
+      !(await confirmAction({
+        title: `Reset the password for ${profile.full_name}?`,
+        description:
+          "Their current password stops working immediately. They will be emailed a link to set a new one, and you will be shown a temporary password to give them in person in case the email doesn't reach them.",
+        confirmLabel: "Reset password",
+        hold: false,
+      }))
     )
       return;
 
@@ -452,7 +472,15 @@ export default function AdminUsersPage() {
   };
 
   const handleDelete = async (profile: Profile) => {
-    if (!confirm(`Delete ${profile.full_name}? This removes their login and all profile data. This cannot be undone.`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete ${profile.full_name}?`,
+        description:
+          "This removes their login and all profile data. This cannot be undone.",
+        confirmLabel: "Delete user",
+      }))
+    )
+      return;
 
     try {
       const res = await adminFetch("/api/users", {
@@ -687,217 +715,210 @@ export default function AdminUsersPage() {
           {/* User tabs */}
           {["all", "admin", "staff", "teacher", "student", "parent"].map((tab) => (
             <TabsContent key={tab} value={tab}>
-              <div className="flex flex-col sm:flex-row gap-4 mb-6">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
-                  <Input
-                    placeholder="Search by name or email..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="pl-10 h-10 border-gray-200 dark:border-border focus:border-navy-900 focus:ring-navy-900 dark:focus:border-gold-500 dark:focus:ring-gold-500/20"
-                  />
-                </div>
-              </div>
+              <SearchInput
+                className="mb-6"
+                placeholder="Search people…"
+                hint="Search by name or email…"
+                value={search}
+                onValueChange={setSearch}
+              />
 
-              {loading ? (
-                <div className="flex justify-center py-12">
-                  <Loader2 className="h-6 w-6 animate-spin text-gray-400 dark:text-gray-500" />
-                </div>
-              ) : filteredProfiles.length === 0 ? (
-                <p className="text-center py-12 text-gray-500 dark:text-gray-400">
-                  No users found.
-                </p>
-              ) : (
-                <>
-                <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-                  <TableFilterSummary
-                    ctl={profileTable}
-                    total={filteredProfiles.length}
-                    shown={profileTable.rows.length}
-                    className="mb-0 mr-auto"
-            />
-                  <TableExportButton
-                    ctl={profileTable}
-                    filename="user-accounts"
-                    title="User Accounts"
-                  />
-                </div>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <SortFilterHead ctl={profileTable} col="full_name" />
-                      <SortFilterHead ctl={profileTable} col="email" />
-                      <SortFilterHead ctl={profileTable} col="role" />
-                      <SortFilterHead ctl={profileTable} col="status" />
-                      <SortFilterHead ctl={profileTable} col="created" />
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {profileTable.rows.length === 0 && (
+              <SkeletonHandoff
+                loading={loading}
+                skeleton={<TableSkeleton columns={6} toolbar />}
+              >
+                {filteredProfiles.length === 0 ? (
+                  <p className="text-center py-12 text-gray-500 dark:text-gray-400">
+                    No users found.
+                  </p>
+                ) : (
+                  <>
+                  <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+                    <TableFilterSummary
+                      ctl={profileTable}
+                      total={filteredProfiles.length}
+                      shown={profileTable.rows.length}
+                      className="mb-0 mr-auto"
+              />
+                    <TableExportButton
+                      ctl={profileTable}
+                      filename="user-accounts"
+                      title="User Accounts"
+                    />
+                  </div>
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={6} className="py-10 text-center text-gray-500 dark:text-gray-400">
-                          No users match the column filters.
-                        </TableCell>
+                        <SortFilterHead ctl={profileTable} col="full_name" />
+                        <SortFilterHead ctl={profileTable} col="email" />
+                        <SortFilterHead ctl={profileTable} col="role" />
+                        <SortFilterHead ctl={profileTable} col="status" />
+                        <SortFilterHead ctl={profileTable} col="created" />
+                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
-                    )}
-                    {profileTable.rows.map((profile) => (
-                      <TableRow key={profile.id}>
-                        <TableCell className="font-medium">
-                          {profile.full_name}
-                        </TableCell>
-                        <TableCell className="text-gray-600 dark:text-gray-300">
-                          {profile.email}
-                        </TableCell>
-                        <TableCell>
-                          <Select
-                            value={profile.role}
-                            onValueChange={(val) => val && handleRoleChange(profile, val as UserRole)}
-                          >
-                            <SelectTrigger className="h-7 w-28 border-0 bg-transparent p-0 shadow-none focus:ring-0">
+                    </TableHeader>
+                    <TableBody>
+                      {profileTable.rows.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={6} className="py-10 text-center text-gray-500 dark:text-gray-400">
+                            No users match the column filters.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {profileTable.rows.map((profile) => (
+                        <TableRow key={profile.id}>
+                          <TableCell className="font-medium">
+                            {profile.full_name}
+                          </TableCell>
+                          <TableCell className="text-gray-600 dark:text-gray-300">
+                            {profile.email}
+                          </TableCell>
+                          <TableCell>
+                            <Select
+                              value={profile.role}
+                              onValueChange={(val) => val && handleRoleChange(profile, val as UserRole)}
+                            >
+                              <SelectTrigger className="h-7 w-28 border-0 bg-transparent p-0 shadow-none focus:ring-0">
+                                <Badge
+                                  variant="secondary"
+                                  className={`${roleBadgeColors[profile.role]} cursor-pointer`}
+                                >
+                                  {profile.role}
+                                </Badge>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {ROLES.map((r) => (
+                                  <SelectItem key={r} value={r}>
+                                    {r.charAt(0).toUpperCase() + r.slice(1)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            {profile.is_super_admin && (
                               <Badge
                                 variant="secondary"
-                                className={`${roleBadgeColors[profile.role]} cursor-pointer`}
+                                className="ml-1 bg-gold-100 text-gold-800 dark:bg-gold-900/30 dark:text-gold-300"
+                                title="Can refund fee payments and approve refund requests"
                               >
-                                {profile.role}
+                                Super
                               </Badge>
-                            </SelectTrigger>
-                            <SelectContent>
-                              {ROLES.map((r) => (
-                                <SelectItem key={r} value={r}>
-                                  {r.charAt(0).toUpperCase() + r.slice(1)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          {profile.is_super_admin && (
+                            )}
+                          </TableCell>
+                          <TableCell>
                             <Badge
                               variant="secondary"
-                              className="ml-1 bg-gold-100 text-gold-800 dark:bg-gold-900/30 dark:text-gold-300"
-                              title="Can refund fee payments and approve refund requests"
+                              className={
+                                profile.is_active
+                                  ? "bg-green-100 dark:bg-green-950/30 text-green-700 dark:text-green-400"
+                                  : "bg-gray-100 dark:bg-muted text-gray-500 dark:text-gray-400"
+                              }
                             >
-                              Super
+                              {profile.is_active ? "Active" : "Inactive"}
                             </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="secondary"
-                            className={
-                              profile.is_active
-                                ? "bg-green-100 dark:bg-green-950/30 text-green-700 dark:text-green-400"
-                                : "bg-gray-100 dark:bg-muted text-gray-500 dark:text-gray-400"
-                            }
-                          >
-                            {profile.is_active ? "Active" : "Inactive"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-gray-500 dark:text-gray-400">
-                          {new Date(profile.created_at).toLocaleDateString()}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            {profile.role === "admin" && canManageSuperAdmin && (
+                          </TableCell>
+                          <TableCell className="text-gray-500 dark:text-gray-400">
+                            {new Date(profile.created_at).toLocaleDateString()}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              {profile.role === "admin" && canManageSuperAdmin && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleSuperAdminToggle(profile)}
+                                  disabled={superBusyId === profile.id}
+                                  title={
+                                    profile.is_super_admin
+                                      ? "Remove the right to refund fee payments and approve refund requests"
+                                      : "Grant the right to refund fee payments and approve refund requests"
+                                  }
+                                >
+                                  {superBusyId === profile.id ? (
+                                    <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                                  ) : (
+                                    <ShieldCheck className="h-4 w-4 mr-1" />
+                                  )}
+                                  {profile.is_super_admin ? "Revoke super admin" : "Super admin"}
+                                </Button>
+                              )}
+                              {(profile.role === "staff" || profile.role === "teacher") && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setPermsTargetId(profile.id);
+                                    setPermsTargetName(profile.full_name);
+                                    setPermsDialogOpen(true);
+                                  }}
+                                >
+                                  <KeyRound className="h-4 w-4 mr-1" />
+                                  Permissions
+                                </Button>
+                              )}
+                              {(profile.role === "student" || profile.role === "parent") && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => openLinkDialog(profile)}
+                                  title="Link this account to a student record by admission number"
+                                >
+                                  <Link2 className="h-4 w-4 mr-1" />
+                                  {profile.role === "student" && profile.student_id
+                                    ? "Re-link"
+                                    : "Link record"}
+                                </Button>
+                              )}
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => handleSuperAdminToggle(profile)}
-                                disabled={superBusyId === profile.id}
-                                title={
-                                  profile.is_super_admin
-                                    ? "Remove the right to refund fee payments and approve refund requests"
-                                    : "Grant the right to refund fee payments and approve refund requests"
-                                }
+                                onClick={() => handleResetPassword(profile)}
+                                disabled={resettingId === profile.id}
+                                title="Email them a set-password link and show you a temporary password to hand over — works even when email is not going out"
                               >
-                                {superBusyId === profile.id ? (
+                                {resettingId === profile.id ? (
                                   <Loader2 className="h-4 w-4 mr-1 animate-spin" />
                                 ) : (
-                                  <ShieldCheck className="h-4 w-4 mr-1" />
+                                  <RotateCcwKey className="h-4 w-4 mr-1" />
                                 )}
-                                {profile.is_super_admin ? "Revoke super admin" : "Super admin"}
+                                Reset password
                               </Button>
-                            )}
-                            {(profile.role === "staff" || profile.role === "teacher") && (
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => {
-                                  setPermsTargetId(profile.id);
-                                  setPermsTargetName(profile.full_name);
-                                  setPermsDialogOpen(true);
-                                }}
+                                onClick={() => handleDeactivate(profile)}
                               >
-                                <KeyRound className="h-4 w-4 mr-1" />
-                                Permissions
+                                {profile.is_active ? "Deactivate" : "Activate"}
                               </Button>
-                            )}
-                            {(profile.role === "student" || profile.role === "parent") && (
                               <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => openLinkDialog(profile)}
-                                title="Link this account to a student record by admission number"
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => handleDelete(profile)}
+                                aria-label="Delete user"
+                                className="text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
                               >
-                                <Link2 className="h-4 w-4 mr-1" />
-                                {profile.role === "student" && profile.student_id
-                                  ? "Re-link"
-                                  : "Link record"}
+                                <Trash2 className="h-4 w-4" />
                               </Button>
-                            )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleResetPassword(profile)}
-                              disabled={resettingId === profile.id}
-                              title="Email them a set-password link and show you a temporary password to hand over — works even when email is not going out"
-                            >
-                              {resettingId === profile.id ? (
-                                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                              ) : (
-                                <RotateCcwKey className="h-4 w-4 mr-1" />
-                              )}
-                              Reset password
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleDeactivate(profile)}
-                            >
-                              {profile.is_active ? "Deactivate" : "Activate"}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              onClick={() => handleDelete(profile)}
-                              aria-label="Delete user"
-                              className="text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                </>
-              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  </>
+                )}
+              </SkeletonHandoff>
             </TabsContent>
           ))}
 
           {/* Registrations tab */}
           <TabsContent value="registrations">
-            <div className="flex flex-col sm:flex-row gap-4 mb-6">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
-                <Input
-                  placeholder="Search by name or email..."
-                  value={regSearch}
-                  onChange={(e) => setRegSearch(e.target.value)}
-                  className="pl-10 h-10 border-gray-200 dark:border-border focus:border-navy-900 focus:ring-navy-900 dark:focus:border-gold-500 dark:focus:ring-gold-500/20"
-                />
-              </div>
-            </div>
+            <SearchInput
+              className="mb-6"
+              placeholder="Search people…"
+              hint="Search by name or email…"
+              value={regSearch}
+              onValueChange={setRegSearch}
+            />
 
             <Tabs value={regSubTab} onValueChange={setRegSubTab}>
               <TabsList variant="line" className="mb-4">
@@ -917,124 +938,125 @@ export default function AdminUsersPage() {
 
               {["pending", "approved", "rejected", "all"].map((tab) => (
                 <TabsContent key={tab} value={tab}>
-                  {regLoading ? (
-                    <div className="flex justify-center py-12">
-                      <Loader2 className="h-6 w-6 animate-spin text-gray-400 dark:text-gray-500" />
-                    </div>
-                  ) : filteredRequests.length === 0 ? (
-                    <p className="text-center py-12 text-gray-500 dark:text-gray-400">
-                      No {tab === "all" ? "" : tab} registration requests found.
-                    </p>
-                  ) : (
-                    <>
-                    <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-                      <TableFilterSummary
-                        ctl={requestTable}
-                        total={filteredRequests.length}
-                        shown={requestTable.rows.length}
-                        className="mb-0 mr-auto"
-            />
-                      <TableExportButton
-                        ctl={requestTable}
-                        filename="registration-requests"
-                        title="Registration Requests"
-                      />
-                    </div>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <SortFilterHead ctl={requestTable} col="full_name" />
-                          <SortFilterHead ctl={requestTable} col="email" />
-                          <SortFilterHead ctl={requestTable} col="phone" />
-                          <SortFilterHead ctl={requestTable} col="role" />
-                          <SortFilterHead ctl={requestTable} col="status" />
-                          <SortFilterHead ctl={requestTable} col="submitted" />
-                          <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {requestTable.rows.length === 0 && (
+                  <SkeletonHandoff
+                    loading={regLoading}
+                    skeleton={<TableSkeleton columns={7} toolbar />}
+                  >
+                    {filteredRequests.length === 0 ? (
+                      <p className="text-center py-12 text-gray-500 dark:text-gray-400">
+                        No {tab === "all" ? "" : tab} registration requests found.
+                      </p>
+                    ) : (
+                      <>
+                      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+                        <TableFilterSummary
+                          ctl={requestTable}
+                          total={filteredRequests.length}
+                          shown={requestTable.rows.length}
+                          className="mb-0 mr-auto"
+              />
+                        <TableExportButton
+                          ctl={requestTable}
+                          filename="registration-requests"
+                          title="Registration Requests"
+                        />
+                      </div>
+                      <Table>
+                        <TableHeader>
                           <TableRow>
-                            <TableCell colSpan={7} className="py-10 text-center text-gray-500 dark:text-gray-400">
-                              No requests match the column filters.
-                            </TableCell>
+                            <SortFilterHead ctl={requestTable} col="full_name" />
+                            <SortFilterHead ctl={requestTable} col="email" />
+                            <SortFilterHead ctl={requestTable} col="phone" />
+                            <SortFilterHead ctl={requestTable} col="role" />
+                            <SortFilterHead ctl={requestTable} col="status" />
+                            <SortFilterHead ctl={requestTable} col="submitted" />
+                            <TableHead className="text-right">Actions</TableHead>
                           </TableRow>
-                        )}
-                        {requestTable.rows.map((req) => (
-                          <TableRow key={req.id}>
-                            <TableCell className="font-medium">
-                              {req.full_name}
-                            </TableCell>
-                            <TableCell className="text-gray-600 dark:text-gray-300">
-                              {req.email}
-                            </TableCell>
-                            <TableCell className="text-gray-500 dark:text-gray-400">
-                              {req.phone || "—"}
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="secondary" className={regRoleBadgeColors[req.role]}>
-                                {req.role}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="secondary" className={regStatusBadgeColors[req.status]}>
-                                {req.status}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-gray-500 dark:text-gray-400">
-                              {new Date(req.created_at).toLocaleDateString()}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {req.status === "pending" ? (
-                                <div className="flex items-center justify-end gap-2">
-                                  <Button
-                                    size="sm"
-                                    onClick={() => handleApprove(req.id, req.full_name)}
-                                    disabled={processingIds.has(req.id)}
-                                    className="bg-green-600 hover:bg-green-700 text-white"
-                                  >
-                                    {processingIds.has(req.id) ? (
-                                      <Loader2 className="h-4 w-4 animate-spin" />
-                                    ) : (
-                                      <>
-                                        <CheckCircle2 className="h-4 w-4 mr-1" />
-                                        Approve
-                                      </>
-                                    )}
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => openRejectDialog(req.id)}
-                                    disabled={processingIds.has(req.id)}
-                                    className="text-red-600 dark:text-red-400 border-red-200 hover:bg-red-50 dark:hover:bg-red-950/20"
-                                  >
-                                    <XCircle className="h-4 w-4 mr-1" />
-                                    Reject
-                                  </Button>
-                                </div>
-                              ) : (
-                                <span className="text-xs text-gray-400">
-                                  {req.reviewed_at
-                                    ? new Date(req.reviewed_at).toLocaleDateString()
-                                    : ""}
-                                  {req.status === "rejected" && req.rejection_reason && (
-                                    <span
-                                      className="block text-red-400 mt-0.5 max-w-48 truncate"
-                                      title={req.rejection_reason}
+                        </TableHeader>
+                        <TableBody>
+                          {requestTable.rows.length === 0 && (
+                            <TableRow>
+                              <TableCell colSpan={7} className="py-10 text-center text-gray-500 dark:text-gray-400">
+                                No requests match the column filters.
+                              </TableCell>
+                            </TableRow>
+                          )}
+                          {requestTable.rows.map((req) => (
+                            <TableRow key={req.id}>
+                              <TableCell className="font-medium">
+                                {req.full_name}
+                              </TableCell>
+                              <TableCell className="text-gray-600 dark:text-gray-300">
+                                {req.email}
+                              </TableCell>
+                              <TableCell className="text-gray-500 dark:text-gray-400">
+                                {req.phone || "—"}
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="secondary" className={regRoleBadgeColors[req.role]}>
+                                  {req.role}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="secondary" className={regStatusBadgeColors[req.status]}>
+                                  {req.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-gray-500 dark:text-gray-400">
+                                {new Date(req.created_at).toLocaleDateString()}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {req.status === "pending" ? (
+                                  <div className="flex items-center justify-end gap-2">
+                                    <Button
+                                      size="sm"
+                                      onClick={() => handleApprove(req.id, req.full_name)}
+                                      disabled={processingIds.has(req.id)}
+                                      className="bg-green-600 hover:bg-green-700 text-white"
                                     >
-                                      Reason: {req.rejection_reason}
-                                    </span>
-                                  )}
-                                </span>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                    </>
-                  )}
+                                      {processingIds.has(req.id) ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                      ) : (
+                                        <>
+                                          <CheckCircle2 className="h-4 w-4 mr-1" />
+                                          Approve
+                                        </>
+                                      )}
+                                    </Button>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => openRejectDialog(req.id)}
+                                      disabled={processingIds.has(req.id)}
+                                      className="text-red-600 dark:text-red-400 border-red-200 hover:bg-red-50 dark:hover:bg-red-950/20"
+                                    >
+                                      <XCircle className="h-4 w-4 mr-1" />
+                                      Reject
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-gray-400">
+                                    {req.reviewed_at
+                                      ? new Date(req.reviewed_at).toLocaleDateString()
+                                      : ""}
+                                    {req.status === "rejected" && req.rejection_reason && (
+                                      <span
+                                        className="block text-red-400 mt-0.5 max-w-48 truncate"
+                                        title={req.rejection_reason}
+                                      >
+                                        Reason: {req.rejection_reason}
+                                      </span>
+                                    )}
+                                  </span>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                      </>
+                    )}
+                  </SkeletonHandoff>
                 </TabsContent>
               ))}
             </Tabs>
@@ -1303,12 +1325,7 @@ export default function AdminUsersPage() {
               <Button variant="outline" onClick={() => setRejectDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button
-                onClick={handleReject}
-                className="bg-red-600 hover:bg-red-700 text-white"
-              >
-                Reject Registration
-              </Button>
+              <HoldButton onConfirm={handleReject}>Reject Registration</HoldButton>
             </DialogFooter>
           </div>
         </DialogContent>

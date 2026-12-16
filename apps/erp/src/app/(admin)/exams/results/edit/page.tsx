@@ -16,9 +16,9 @@ import {
   TableHeader,
   TableRow,
 } from "@nkps/shared/components/ui/table";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import {
-  Search,
-  Loader2,
+    Loader2,
   Save,
   Trash2,
   Lock,
@@ -39,6 +39,8 @@ import {
   ExamScopeBar,
 } from "@/components/exams/ExamPageHeader";
 import { useExamScope, useUnsavedChanges } from "@/components/exams/ExamScope";
+import { Bone } from "@/components/exams/Bones";
+import { SearchInput } from "@nkps/shared/components/ui/search-input";
 
 interface StudentRow {
   id: string;
@@ -283,66 +285,73 @@ function AdminResultsEditPageInner() {
       {!selectedStudentId ? (
         <Card>
           <CardContent className="pt-6">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500 pointer-events-none" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={
-                  selectedClassId
-                    ? "Filter by name or admission number…"
-                    : "Type at least 2 characters of name or admission number…"
-                }
-                className="pl-9"
-                autoFocus
-              />
-            </div>
+            <SearchInput
+              className="sm:w-80 sm:focus-within:w-[28rem] sm:data-filled:w-[28rem]"
+              value={query}
+              onValueChange={setQuery}
+              placeholder="Search students…"
+              hint={
+                selectedClassId
+                  ? "Filter by name or admission number…"
+                  : "Type at least 2 characters of name or admission number…"
+              }
+              autoFocus
+            />
 
-            {loadingStudents ? (
-              <div className="flex items-center justify-center h-32">
-                <Loader2 className="h-6 w-6 animate-spin text-navy-900 dark:text-gold-500" />
-              </div>
-            ) : !selectedClassId && query.trim().length < 2 ? (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-3">
-                {allStudents.length} students loaded. Pick a class to browse,
-                or type 2+ characters to search across all classes.
-              </p>
-            ) : matches.length === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-4 py-2">
-                {selectedClassId
-                  ? query.trim()
-                    ? `No students in this class match "${query}".`
-                    : "No students enrolled in this class."
-                  : `No students match "${query}".`}
-              </p>
-            ) : (
-              <div className="mt-4 rounded-md border border-gray-200 dark:border-border overflow-hidden">
-                <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-                  {matches.map((s) => (
-                    <li key={s.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedStudentId(s.id)}
-                        className="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-900/40 transition-colors flex items-center justify-between gap-3"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium text-navy-900 dark:text-white truncate">
-                            {s.full_name}
-                          </div>
-                          <div className="text-xs text-gray-500 dark:text-gray-400">
-                            {s.admission_no}
-                            {!selectedClassId && s.class_label
-                              ? ` · ${s.class_label}`
-                              : ""}
-                          </div>
-                        </div>
-                        <ChevronRight className="h-4 w-4 text-gray-400 dark:text-gray-500 shrink-0" />
-                      </button>
-                    </li>
+            <SkeletonHandoff
+              loading={loadingStudents}
+              skeleton={
+                <div className="mt-4 space-y-px">
+                  {Array.from({ length: 8 }, (_, i) => (
+                    <Bone key={i} className="h-14 rounded-md" />
                   ))}
-                </ul>
-              </div>
-            )}
+                </div>
+              }
+            >
+              {() =>
+                !selectedClassId && query.trim().length < 2 ? (
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-3">
+                    {allStudents.length} students loaded. Pick a class to browse,
+                    or type 2+ characters to search across all classes.
+                  </p>
+                ) : matches.length === 0 ? (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-4 py-2">
+                    {selectedClassId
+                      ? query.trim()
+                        ? `No students in this class match "${query}".`
+                        : "No students enrolled in this class."
+                      : `No students match "${query}".`}
+                  </p>
+                ) : (
+                  <div className="mt-4 rounded-md border border-gray-200 dark:border-border overflow-hidden">
+                    <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+                      {matches.map((s) => (
+                        <li key={s.id}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedStudentId(s.id)}
+                            className="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-900/40 transition-colors flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-sm font-medium text-navy-900 dark:text-white truncate">
+                                {s.full_name}
+                              </div>
+                              <div className="text-xs text-gray-500 dark:text-gray-400">
+                                {s.admission_no}
+                                {!selectedClassId && s.class_label
+                                  ? ` · ${s.class_label}`
+                                  : ""}
+                              </div>
+                            </div>
+                            <ChevronRight className="h-4 w-4 text-gray-400 dark:text-gray-500 shrink-0" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              }
+            </SkeletonHandoff>
           </CardContent>
         </Card>
       ) : !detail ? (
@@ -1005,6 +1014,7 @@ function SubjectRow({
                   "This student will have no mark for this subject in this exam.",
                 confirmLabel: "Delete",
                 destructive: true,
+                hold: true,
                 run: () => remove(saved.id),
               })
             }

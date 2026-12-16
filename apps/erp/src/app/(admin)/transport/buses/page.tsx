@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { Button } from "@nkps/shared/components/ui/button";
+import { confirmAction } from "@nkps/shared/components/ui/confirm-action";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
+import { Switch } from "@nkps/shared/components/ui/switch";
+import { TableSkeleton } from "@/components/admin/TableSkeleton";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
 import { Checkbox } from "@nkps/shared/components/ui/checkbox";
@@ -348,7 +352,13 @@ export default function AdminBusesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this bus? Its route (assigned stops) will also be removed."))
+    if (
+      !(await confirmAction({
+        title: "Delete this bus?",
+        description: "Its route (assigned stops) will also be removed.",
+        confirmLabel: "Delete bus",
+      }))
+    )
       return;
 
     const result = await adminApi({
@@ -458,11 +468,8 @@ export default function AdminBusesPage() {
       </div>
 
       <div className="erp-table-container p-4 sm:p-6">
-        {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-gray-400 dark:text-gray-500" />
-          </div>
-        ) : buses.length === 0 ? (
+        <SkeletonHandoff loading={loading} skeleton={<TableSkeleton toolbar columns={9} />}>
+        {() => buses.length === 0 ? (
           <p className="text-center py-12 text-gray-500 dark:text-gray-400">
             No buses found. Add one to get started.
           </p>
@@ -595,6 +602,7 @@ export default function AdminBusesPage() {
           </Table>
           </>
         )}
+        </SkeletonHandoff>
       </div>
 
       <BusNoticeDialog
@@ -692,10 +700,7 @@ export default function AdminBusesPage() {
             </div>
 
             <label className="flex items-center gap-2 cursor-pointer select-none">
-              <Checkbox
-                checked={isActive}
-                onCheckedChange={(v) => setIsActive(v === true)}
-              />
+              <Switch checked={isActive} onCheckedChange={setIsActive} />
               <span className="text-sm text-gray-700 dark:text-gray-300">Active</span>
             </label>
 

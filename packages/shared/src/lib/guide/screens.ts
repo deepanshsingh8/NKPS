@@ -383,7 +383,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       },
       {
         name: "Find someone who has been deactivated",
-        steps: ['Tick "Show inactive".'],
+        steps: ['Turn on "Show inactive".'],
         gotcha:
           "The list shows only active staff until you do. That is also the only way to reach a deactivated person's row — and the only way the Active column ever prints \"No\".",
       },
@@ -680,7 +680,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         steps: [
           'Click "Add House".',
           'Fill "Name *" and "Code".',
-          'Pick a "Colour", set "Sort Order", leave "Active" ticked.',
+          'Pick a "Colour", set "Sort Order", leave "Active" on.',
           'Click "Add House".',
         ],
         gotcha: "Names are unique regardless of case.",
@@ -689,7 +689,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         name: "Retire a house",
         steps: [
           "Open the row's edit dialog.",
-          'Untick "Active".',
+          'Turn off "Active".',
         ],
         gotcha:
           "Prefer this to deleting. Deleting clears the house on every student's enrolment in every session.",
@@ -715,7 +715,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
           'Click "Add Event".',
         ],
         gotcha:
-          '"Show on public website" is ticked by default. Untick it for anything internal.',
+          '"Show on public website" is on by default. Turn it off for anything internal.',
       },
       {
         name: "Filter by event type",
@@ -807,7 +807,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         steps: [
           'Choose the "Scholastic" or "Non-Scholastic" tab.',
           'Click "New Scale".',
-          'Type a "Name" and tick the default box if it should be the fallback.',
+          'Type a "Name" and turn on the default switch if it should be the fallback.',
           'Under "Grade bands" click "Add band" and fill Label, Min %, Max % per row.',
           'Under "Apply to classes" tick the classes, then "Create".',
         ],
@@ -942,7 +942,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         name: "Create a co-scholastic subject",
         steps: [
           'On the "Subjects" tab click "New Subject".',
-          'Enter a "Name" and "Sort Order", leave "Active" ticked.',
+          'Enter a "Name" and "Sort Order", leave "Active" on.',
           "Save.",
         ],
         adminOnly: true,
@@ -979,7 +979,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         needs:
           "Sub-subjects configured under Non-Scholastic Masters, a grade scale with bands, and active enrolments.",
         gotcha:
-          "These grades only reach the report card when Result Master → Advanced has \"include non-scholastic\" ticked.",
+          "These grades only reach the report card when Result Master → Advanced has \"include non-scholastic\" turned on.",
       },
     ],
     related: ["/exams/non-scholastic-masters", "/exams/publish"],
@@ -1085,7 +1085,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         ],
         adminOnly: true,
         gotcha:
-          "Header and footer are stored PER TEMPLATE. Configuring Report Card does nothing for Admit Card. Unticking Active silently drops the block from the next render.",
+          "Header and footer are stored PER TEMPLATE. Configuring Report Card does nothing for Admit Card. Turning Active off silently drops the block from the next render.",
       },
     ],
     related: ["/exams/admit-cards", "/exams/white-sheet"],
@@ -1700,7 +1700,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         steps: [
           "Narrow by class, or search by name or admission number.",
           "Click the blue pencil on the student's row.",
-          'Tick "Uses school transport".',
+          'Turn on "Uses school transport".',
           'Pick a "Bus Stop", optionally a "Bus (optional)", and a "Direction".',
           'If the direction is not both sides, enter a "Custom one-side fee (₹)".',
           'Set "Change takes effect from" — today for a change happening now, an earlier date for one that already happened.',
@@ -2314,7 +2314,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         name: "Find a student",
         steps: [
           "Pick a class.",
-          'Type into "Search by name...".',
+          'Type a name into "Search students…".',
         ],
         gotcha:
           "Read-only, and limited to roll, name, email and phone. Nothing about fees, attendance or results is shown here.",
@@ -2564,7 +2564,7 @@ export const WORKFLOWS: Workflow[] = [
       {
         path: "/transport/assignments",
         what:
-          'Open the student, tick "Uses school transport", pick the stop and bus, and set the direction.',
+          'Open the student, turn on "Uses school transport", pick the stop and bus, and set the direction.',
       },
     ],
     pitfalls: [

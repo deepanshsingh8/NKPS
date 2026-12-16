@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@nkps/shared/lib/utils";
+import { GlideIndicator } from "@nkps/shared/components/ui/glide-indicator";
 import { SectionHeading } from "@nkps/shared/components/SectionHeading";
 
 const levels = [
@@ -80,16 +81,23 @@ export function CurriculumOverview() {
         />
 
         {/* Tab buttons */}
-        <div className="mt-12 flex overflow-x-auto gap-3 pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+        <div className="relative isolate mt-12 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-gray-100 p-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <GlideIndicator
+            activeKey={activeTab}
+            className="peer rounded-full bg-navy-900 shadow-lg shadow-navy-900/20"
+          />
           {levels.map((level, i) => (
             <button
               key={level.tab}
               onClick={() => setActiveTab(i)}
+              data-glide-active={i === activeTab || undefined}
               className={cn(
                 "whitespace-nowrap rounded-full px-6 py-3 text-sm font-semibold transition-all duration-300 cursor-pointer shrink-0",
                 i === activeTab
-                  ? "bg-navy-900 text-white shadow-lg shadow-navy-900/20"
-                  : "bg-gray-100 text-navy-900 hover:bg-gray-200"
+                  ? // Keeps its own background until the glide is placed: the
+                    // server HTML has no glide, and the label is white.
+                    "bg-navy-900 text-white shadow-lg shadow-navy-900/20 peer-data-ready:bg-transparent peer-data-ready:shadow-none"
+                  : "text-navy-900 hover:text-blue-600"
               )}
             >
               {level.tab}

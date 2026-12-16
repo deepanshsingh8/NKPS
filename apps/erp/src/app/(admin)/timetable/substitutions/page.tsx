@@ -8,6 +8,7 @@ import { useUrlState } from "@nkps/shared/lib/hooks/use-url-state";
 import { cn } from "@nkps/shared/lib/utils";
 import { saveResponse } from "@nkps/shared/lib/table-export";
 import { Button, buttonVariants } from "@nkps/shared/components/ui/button";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
 import {
@@ -251,18 +252,16 @@ export default function AdminSubstitutionsPage() {
               className="w-40"
             />
           </div>
-          <Button
+          <ProgressButton
             variant="outline"
             onClick={handlePrint}
-            disabled={absences.length === 0 || printing}
+            disabled={absences.length === 0}
+            pending={printing}
+            pendingLabel="Preparing sheet…"
           >
-            {printing ? (
-              <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-            ) : (
-              <FileDown className="h-4 w-4 mr-1" />
-            )}
+            <FileDown className="h-4 w-4 mr-1" />
             Download sheet
-          </Button>
+          </ProgressButton>
           <Button onClick={() => setMarkDialogOpen(true)}>
             <Plus className="h-4 w-4 mr-1" />
             Mark teacher absent

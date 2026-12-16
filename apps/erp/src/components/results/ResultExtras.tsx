@@ -21,6 +21,8 @@ import { ClipboardList } from "lucide-react";
 import { gradeChip } from "@/lib/grades";
 import { getCurrentEnrollment } from "@/lib/current-enrollment";
 import type { ReportCardNonScholasticGroup } from "@/lib/report-card";
+import { RowsSkeleton } from "@/components/portal/skeletons";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 
 /**
  * The parts of a result the student and parent pages render identically but
@@ -193,61 +195,59 @@ export function ClassTestsCard({ studentId }: { studentId: string }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-navy-900 border-t-transparent" />
-          </div>
-        ) : tests.length === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-400 dark:text-gray-500">
-            No class tests published yet
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Test</TableHead>
-                  <TableHead>Subject</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead className="text-center">Marks</TableHead>
-                  <TableHead className="text-center">Grade</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {tests.map((t) => (
-                  <TableRow key={t.id}>
-                    <TableCell className="font-medium">
-                      {t.name}
-                      {t.remarks && (
-                        <p className="text-xs font-normal text-gray-500 dark:text-gray-400 mt-0.5">
-                          {t.remarks}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell>{t.subject_name}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {formatDateShort(t.test_date)}
-                    </TableCell>
-                    <TableCell className="text-center whitespace-nowrap">
-                      {t.marks_obtained === null ? (
-                        <span className="text-gray-400 dark:text-gray-500">
-                          Not entered
-                        </span>
-                      ) : (
-                        `${t.marks_obtained} / ${t.max_marks}`
-                      )}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge className={`text-xs ${gradeChip(t.grade)}`}>
-                        {t.grade ?? "--"}
-                      </Badge>
-                    </TableCell>
+        <SkeletonHandoff loading={loading} skeleton={<RowsSkeleton rows={3} />}>
+          {tests.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-400 dark:text-gray-500">
+              No class tests published yet
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Test</TableHead>
+                    <TableHead>Subject</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead className="text-center">Marks</TableHead>
+                    <TableHead className="text-center">Grade</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+                </TableHeader>
+                <TableBody>
+                  {tests.map((t) => (
+                    <TableRow key={t.id}>
+                      <TableCell className="font-medium">
+                        {t.name}
+                        {t.remarks && (
+                          <p className="text-xs font-normal text-gray-500 dark:text-gray-400 mt-0.5">
+                            {t.remarks}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell>{t.subject_name}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {formatDateShort(t.test_date)}
+                      </TableCell>
+                      <TableCell className="text-center whitespace-nowrap">
+                        {t.marks_obtained === null ? (
+                          <span className="text-gray-400 dark:text-gray-500">
+                            Not entered
+                          </span>
+                        ) : (
+                          `${t.marks_obtained} / ${t.max_marks}`
+                        )}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge className={`text-xs ${gradeChip(t.grade)}`}>
+                          {t.grade ?? "--"}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </SkeletonHandoff>
       </CardContent>
     </Card>
   );

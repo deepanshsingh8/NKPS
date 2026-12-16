@@ -18,7 +18,6 @@ import {
   TableRow,
 } from "@nkps/shared/components/ui/table";
 import { Badge } from "@nkps/shared/components/ui/badge";
-import { Button } from "@nkps/shared/components/ui/button";
 import { toast } from "sonner";
 import { saveResponse } from "@nkps/shared/lib/table-export";
 import { Download, BarChart3, AlertTriangle } from "lucide-react";
@@ -30,6 +29,9 @@ import {
   NonScholasticTable,
   type NonScholasticGroup,
 } from "@/components/results/ResultExtras";
+import { PageHandoff } from "@/components/portal/PageHandoff";
+import { ResultsSkeleton } from "@/components/portal/skeletons";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 
 interface SubjectResult {
   subject_id: string;
@@ -155,15 +157,9 @@ export default function StudentResultsPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-navy-900 border-t-transparent" />
-      </div>
-    );
-  }
+  if (loading) return <PageHandoff loading skeleton={<ResultsSkeleton />} />;
 
-  return (
+  const content = (
     <div className="space-y-6">
       <div className="erp-page-bar sm:items-start">
         <div>
@@ -176,24 +172,19 @@ export default function StudentResultsPage() {
             {rollNumber !== null && ` | Roll No: ${rollNumber}`}
           </p>
         </div>
-        <Button
+        <ProgressButton
           variant="outline"
           className="border-navy-900 dark:border-white text-navy-900 dark:text-white hover:bg-navy-900/5 dark:hover:bg-white/5"
           onClick={handleDownload}
+          pending={downloading}
+          pendingLabel="Preparing…"
           disabled={
-            downloading ||
-            !selectedExam ||
-            exams.length === 0 ||
-            Boolean(dues?.hasOutstanding)
+            !selectedExam || exams.length === 0 || Boolean(dues?.hasOutstanding)
           }
         >
           <Download className="h-4 w-4 mr-2" />
-          {dues?.hasOutstanding
-            ? "Locked — dues pending"
-            : downloading
-              ? "Preparing…"
-              : "Download Report Card"}
-        </Button>
+          {dues?.hasOutstanding ? "Locked — dues pending" : "Download Report Card"}
+        </ProgressButton>
       </div>
 
       {dues?.hasOutstanding && (
@@ -371,4 +362,6 @@ export default function StudentResultsPage() {
       {studentId && <ClassTestsCard studentId={studentId} />}
     </div>
   );
+
+  return <PageHandoff skeleton={<ResultsSkeleton />}>{content}</PageHandoff>;
 }

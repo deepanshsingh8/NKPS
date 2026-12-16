@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { Button } from "@nkps/shared/components/ui/button";
+import { HoldButton } from "@nkps/shared/components/ui/hold-button";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
+import { Switch } from "@nkps/shared/components/ui/switch";
+import { TableSkeleton } from "@/components/admin/TableSkeleton";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
-import { Checkbox } from "@nkps/shared/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -45,8 +48,7 @@ import { TransportHistoryPanel } from "./TransportHistoryPanel";
 import {
   Loader2,
   Bus as BusIcon,
-  Search,
-  Pencil,
+    Pencil,
   Trash2,
   X,
   Sparkles,
@@ -61,6 +63,7 @@ import type {
   BusRouteStop,
   TransportDirection,
 } from "@nkps/shared/types";
+import { SearchInput } from "@nkps/shared/components/ui/search-input";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -785,15 +788,6 @@ export default function StudentTransportAssignmentsPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input
-            placeholder="Search by name or admission no..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
         {/* The one filter this page is opened for, as a button rather than
             two column-header selections. */}
         {needsBusCount > 0 && (
@@ -803,8 +797,8 @@ export default function StudentTransportAssignmentsPage() {
             onClick={toggleNeedsBus}
             className={
               needsBusFilterOn
-                ? "bg-amber-500 hover:bg-amber-600 text-white sm:ml-auto"
-                : "border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-900/50 dark:text-amber-400 dark:hover:bg-amber-950/30 sm:ml-auto"
+                ? "bg-amber-500 hover:bg-amber-600 text-white"
+                : "border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-900/50 dark:text-amber-400 dark:hover:bg-amber-950/30"
             }
           >
             <BusIcon className="h-4 w-4 mr-2" />
@@ -812,14 +806,18 @@ export default function StudentTransportAssignmentsPage() {
             {needsBusFilterOn && <X className="h-3.5 w-3.5 ml-2" />}
           </Button>
         )}
+        <SearchInput
+          className="sm:ml-auto"
+          placeholder="Search students…"
+          hint="Search by name or admission no…"
+          value={search}
+          onValueChange={setSearch}
+        />
       </div>
 
       <div className="erp-table-container p-4 sm:p-6">
-        {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-gray-400 dark:text-gray-500" />
-          </div>
-        ) : filteredEnrollments.length === 0 ? (
+        <SkeletonHandoff loading={loading} skeleton={<TableSkeleton toolbar columns={9} />}>
+        {() => filteredEnrollments.length === 0 ? (
           <p className="text-center py-12 text-gray-500 dark:text-gray-400">
             {enrollments.length === 0
               ? "No enrollments found for the active academic year."
@@ -980,6 +978,7 @@ export default function StudentTransportAssignmentsPage() {
               </Table>
           </>
         )}
+        </SkeletonHandoff>
       </div>
 
       {/* Edit Assignment Dialog */}
@@ -1003,10 +1002,10 @@ export default function StudentTransportAssignmentsPage() {
           <form onSubmit={handleSubmit} className="space-y-3">
             {/* Has transport toggle */}
             <label className="flex items-center gap-2.5 cursor-pointer select-none">
-              <Checkbox
+              <Switch
                 checked={hasTransport}
                 onCheckedChange={(checked) => {
-                  setHasTransport(checked === true);
+                  setHasTransport(checked);
                   setErrors({});
                 }}
               />
@@ -1351,17 +1350,12 @@ export default function StudentTransportAssignmentsPage() {
             >
               Cancel
             </Button>
-            <Button
-              type="button"
-              onClick={handleRemove}
-              disabled={removeSubmitting}
-              className="bg-red-600 text-white hover:bg-red-700"
-            >
+            <HoldButton onConfirm={handleRemove} disabled={removeSubmitting}>
               {removeSubmitting && (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
               )}
               Remove from transport
-            </Button>
+            </HoldButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

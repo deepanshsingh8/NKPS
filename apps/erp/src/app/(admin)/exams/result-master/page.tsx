@@ -18,6 +18,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "@nkps/shared/components/ui/tabs";
+import { HoldButton } from "@nkps/shared/components/ui/hold-button";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import { AlertTriangle, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatClassName } from "@nkps/shared/lib/utils";
@@ -34,6 +36,7 @@ import { useExamScope } from "@/components/exams/ExamScope";
 import type { ExamConfigWithType } from "@/components/result-master/helpers";
 import type { GradeScale } from "@/lib/grading";
 import type { ResultMaster, ResultMasterSubject } from "@nkps/shared/types";
+import { Bone, FieldBones } from "@/components/exams/Bones";
 
 interface LoadedBundle {
   master: ResultMaster | null;
@@ -195,81 +198,83 @@ export default function AdminResultMasterPage() {
         <PickFirst>
           {scopeLoading ? "Loading…" : "Pick a class to set its result rules."}
         </PickFirst>
-      ) : bundleLoading ? (
-        <div className="flex items-center justify-center h-40">
-          <Loader2 className="h-6 w-6 animate-spin text-navy-900 dark:text-white" />
-        </div>
-      ) : !bundle?.master ? (
-        <Card className="bg-white dark:bg-card rounded-2xl">
-          <CardContent className="py-10 text-center space-y-4">
-            <div>
-              <h3 className="font-heading text-lg font-semibold text-navy-900 dark:text-white">
-                No result master configured
-              </h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                {selectedClassLabel
-                  ? `for ${selectedClassLabel}`
-                  : "for this class"}{" "}
-                – {yearLabel}. The report card will fall back to the legacy
-                layout until you create one.
-              </p>
-            </div>
-            <Button
-              onClick={handleCreateMaster}
-              disabled={creating}
-              className="bg-navy-900 text-white hover:bg-navy-900/90"
-            >
-              {creating && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              Create Result Master
-            </Button>
-          </CardContent>
-        </Card>
       ) : (
-        <Tabs
-          value={activeTab}
-          // Only the open tab is mounted, so switching drops its edits.
-          onValueChange={(v) => leaveSafely(() => setActiveTab(v as TabKey))}
-        >
-          <TabsList>
-            <TabsTrigger value="basic">Basic Rules</TabsTrigger>
-            <TabsTrigger value="subjects">Subjects</TabsTrigger>
-            <TabsTrigger value="advanced">Advanced</TabsTrigger>
-            <TabsTrigger value="preview">Preview</TabsTrigger>
-          </TabsList>
+        <SkeletonHandoff loading={bundleLoading} skeleton={<MasterBones />}>
+          {() =>
+            !bundle?.master ? (
+              <Card className="bg-white dark:bg-card rounded-2xl">
+                <CardContent className="py-10 text-center space-y-4">
+                  <div>
+                    <h3 className="font-heading text-lg font-semibold text-navy-900 dark:text-white">
+                      No result master configured
+                    </h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                      {selectedClassLabel
+                        ? `for ${selectedClassLabel}`
+                        : "for this class"}{" "}
+                      – {yearLabel}. The report card will fall back to the legacy
+                      layout until you create one.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={handleCreateMaster}
+                    disabled={creating}
+                    className="bg-navy-900 text-white hover:bg-navy-900/90"
+                  >
+                    {creating && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                    Create Result Master
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              <Tabs
+                value={activeTab}
+                // Only the open tab is mounted, so switching drops its edits.
+                onValueChange={(v) => leaveSafely(() => setActiveTab(v as TabKey))}
+              >
+                <TabsList>
+                  <TabsTrigger value="basic">Basic Rules</TabsTrigger>
+                  <TabsTrigger value="subjects">Subjects</TabsTrigger>
+                  <TabsTrigger value="advanced">Advanced</TabsTrigger>
+                  <TabsTrigger value="preview">Preview</TabsTrigger>
+                </TabsList>
 
-          <TabsContent value="basic" className="mt-4">
-            <BasicRulesTab master={bundle.master} onSaved={loadBundle} />
-          </TabsContent>
+                <TabsContent value="basic" className="mt-4">
+                  <BasicRulesTab master={bundle.master} onSaved={loadBundle} />
+                </TabsContent>
 
-          <TabsContent value="subjects" className="mt-4">
-            <SubjectsTab
-              master={bundle.master}
-              rows={bundle.subjects}
-              classId={urlClassId}
-              onSaved={loadBundle}
-            />
-          </TabsContent>
+                <TabsContent value="subjects" className="mt-4">
+                  <SubjectsTab
+                    master={bundle.master}
+                    rows={bundle.subjects}
+                    classId={urlClassId}
+                    onSaved={loadBundle}
+                  />
+                </TabsContent>
 
-          <TabsContent value="advanced" className="mt-4">
-            <AdvancedTab
-              master={bundle.master}
-              exam_configs={bundle.exam_configs}
-              grade_scales={bundle.grade_scales}
-              onSaved={loadBundle}
-            />
-          </TabsContent>
+                <TabsContent value="advanced" className="mt-4">
+                  <AdvancedTab
+                    master={bundle.master}
+                    exam_configs={bundle.exam_configs}
+                    grade_scales={bundle.grade_scales}
+                    onSaved={loadBundle}
+                  />
+                </TabsContent>
 
-          <TabsContent value="preview" className="mt-4">
-            <PreviewTab
-              resultMaster={bundle.master}
-              subjects={bundle.subjects}
-              classId={urlClassId}
-              academicYearId={urlYearId}
-              classLabel={selectedClassLabel}
-              yearLabel={yearLabel}
-            />
-          </TabsContent>
-        </Tabs>
+                <TabsContent value="preview" className="mt-4">
+                  <PreviewTab
+                    resultMaster={bundle.master}
+                    subjects={bundle.subjects}
+                    classId={urlClassId}
+                    academicYearId={urlYearId}
+                    classLabel={selectedClassLabel}
+                    yearLabel={yearLabel}
+                  />
+                </TabsContent>
+              </Tabs>
+            )
+          }
+        </SkeletonHandoff>
       )}
 
       {/* Delete confirmation */}
@@ -291,12 +296,9 @@ export default function AdminResultMasterPage() {
               <Button variant="outline" onClick={() => setDeleteOpen(false)}>
                 Cancel
               </Button>
-              <Button
-                onClick={handleDelete}
-                className="bg-red-600 text-white hover:bg-red-700"
-              >
+              <HoldButton onConfirm={handleDelete}>
                 Delete
-              </Button>
+              </HoldButton>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -305,3 +307,20 @@ export default function AdminResultMasterPage() {
   );
 }
 
+function MasterBones() {
+  return (
+    <div className="space-y-6">
+      <Bone className="h-9 w-80 max-w-full rounded-lg" />
+      <Card className="bg-white dark:bg-card rounded-2xl">
+        <CardContent className="space-y-6">
+          <Bone className="h-5 w-28" />
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <FieldBones />
+            <FieldBones />
+            <FieldBones />
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

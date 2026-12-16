@@ -5,6 +5,10 @@ import Link from "next/link";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { useUrlState } from "@nkps/shared/lib/hooks/use-url-state";
 import { Button } from "@nkps/shared/components/ui/button";
+import { confirmAction } from "@nkps/shared/components/ui/confirm-action";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
+import { WeekGridSkeleton } from "@/components/timetable/LoadingSkeletons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -339,11 +343,11 @@ const session = useAcademicSession();
     if (!editingId) return;
     const isGroup = formData.group_no > 0;
     if (
-      !confirm(
-        isGroup
-          ? "Remove this group from the period? The other groups stay."
-          : "Remove this period?"
-      )
+      !(await confirmAction({
+        title: isGroup ? "Remove this group from the period?" : "Remove this period?",
+        description: isGroup ? "The other groups stay." : undefined,
+        confirmLabel: isGroup ? "Remove group" : "Remove period",
+      }))
     )
       return;
 
@@ -575,18 +579,16 @@ const session = useAcademicSession();
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button
+          <ProgressButton
             variant="outline"
             onClick={() => handlePrint()}
-            disabled={!selectedClassId || printing}
+            disabled={!selectedClassId}
+            pending={printing}
+            pendingLabel="Preparing PDF…"
           >
-            {printing ? (
-              <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-            ) : (
-              <FileDown className="h-4 w-4 mr-1" />
-            )}
+            <FileDown className="h-4 w-4 mr-1" />
             Download PDF
-          </Button>
+          </ProgressButton>
         </div>
       </div>
 
@@ -635,11 +637,18 @@ const session = useAcademicSession();
             onPrint={(id) => handlePrint(id)}
           />
         </>
-      ) : periodsLoading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-        </div>
       ) : (
+        <SkeletonHandoff
+          loading={periodsLoading}
+          skeleton={
+            <>
+              <div className="mb-3 h-8.5 animate-pulse rounded-lg bg-gray-200 dark:bg-muted" />
+              <div className="mb-3 h-7 w-28 animate-pulse rounded-lg bg-gray-200 dark:bg-muted" />
+              <WeekGridSkeleton />
+            </>
+          }
+        >
+        {() => (
         <>
           {academicYear && (
             <div className="mb-3 flex items-center gap-2 rounded-lg border border-blue-100 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-950/20 px-3 py-2 text-xs text-blue-800 dark:text-blue-300">
@@ -756,6 +765,8 @@ const session = useAcademicSession();
           </table>
           </div>
         </>
+        )}
+        </SkeletonHandoff>
       )}
 
       {/* Period Dialog */}

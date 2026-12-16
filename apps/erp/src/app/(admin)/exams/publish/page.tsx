@@ -25,6 +25,7 @@ import {
 import { TableExportButton } from "@nkps/shared/components/ui/table-export-button";
 import { Button } from "@nkps/shared/components/ui/button";
 import { Badge } from "@nkps/shared/components/ui/badge";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import {
   Loader2,
   Eye,
@@ -49,6 +50,7 @@ import { YEAR_ROSTER_STATUSES } from "@/lib/class-roster";
 import { useExamScope } from "@/components/exams/ExamScope";
 import { formatClassName } from "@nkps/shared/lib/utils";
 import { adminFetch, adminDelete } from "@nkps/shared/lib/admin-api";
+import { Bone } from "@/components/exams/Bones";
 
 interface PublishStatus {
   total: number;
@@ -627,73 +629,76 @@ export default function AdminPublishPage() {
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
-              {loadingData || !publishStatus || !stage1 ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                </div>
-              ) : stage1.total === 0 ? (
-                <p className="text-sm text-gray-400 dark:text-gray-500 py-4 text-center">
-                  No results recorded for this class + exam yet.
-                </p>
-              ) : (
-                <>
-                  <div className="rounded-lg border border-gray-200 dark:border-border p-3 space-y-1.5">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-500 dark:text-gray-400">
-                        Result rows
-                      </span>
-                      <span className="font-medium text-navy-900 dark:text-white">
-                        {publishStatus.total}
-                      </span>
+              <SkeletonHandoff
+                loading={loadingData || !publishStatus || !stage1}
+                skeleton={<StageBones tiles={1} />}
+              >
+                {() =>
+                  !publishStatus || !stage1 ? null : stage1.total === 0 ? (
+                    <p className="text-sm text-gray-400 dark:text-gray-500 py-4 text-center">
+                      No results recorded for this class + exam yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="rounded-lg border border-gray-200 dark:border-border p-3 space-y-1.5">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-gray-500 dark:text-gray-400">
+                            Result rows
+                          </span>
+                          <span className="font-medium text-navy-900 dark:text-white">
+                            {publishStatus.total}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-gray-500 dark:text-gray-400">
+                            Co-scholastic rows
+                          </span>
+                          <span className="font-medium text-navy-900 dark:text-white">
+                            {publishStatus.non_scholastic_total}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-gray-500 dark:text-gray-400">
+                            Published
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className={
+                              stage1.published === stage1.total &&
+                              stage1.published > 0
+                                ? "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800"
+                                : "text-gray-500 dark:text-gray-400"
+                            }
+                          >
+                            {stage1.published} / {stage1.total}
+                          </Badge>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          onClick={() => askPublish(true)}
+                          disabled={busy || stage1.published === stage1.total}
+                          className="flex-1 bg-navy-900 text-white hover:bg-navy-900/90"
+                          size="sm"
+                        >
+                          <Eye className="h-4 w-4 mr-2" />
+                          Publish all
+                        </Button>
+                        <Button
+                          onClick={() => askPublish(false)}
+                          disabled={busy || stage1.published === 0}
+                          variant="outline"
+                          className="flex-1"
+                          size="sm"
+                        >
+                          <EyeOff className="h-4 w-4 mr-2" />
+                          Unpublish all
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-500 dark:text-gray-400">
-                        Co-scholastic rows
-                      </span>
-                      <span className="font-medium text-navy-900 dark:text-white">
-                        {publishStatus.non_scholastic_total}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-500 dark:text-gray-400">
-                        Published
-                      </span>
-                      <Badge
-                        variant="outline"
-                        className={
-                          stage1.published === stage1.total &&
-                          stage1.published > 0
-                            ? "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800"
-                            : "text-gray-500 dark:text-gray-400"
-                        }
-                      >
-                        {stage1.published} / {stage1.total}
-                      </Badge>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      onClick={() => askPublish(true)}
-                      disabled={busy || stage1.published === stage1.total}
-                      className="flex-1 bg-navy-900 text-white hover:bg-navy-900/90"
-                      size="sm"
-                    >
-                      <Eye className="h-4 w-4 mr-2" />
-                      Publish all
-                    </Button>
-                    <Button
-                      onClick={() => askPublish(false)}
-                      disabled={busy || stage1.published === 0}
-                      variant="outline"
-                      className="flex-1"
-                      size="sm"
-                    >
-                      <EyeOff className="h-4 w-4 mr-2" />
-                      Unpublish all
-                    </Button>
-                  </div>
-                </>
-              )}
+                  )
+                }
+              </SkeletonHandoff>
             </CardContent>
           </Card>
 
@@ -710,71 +715,74 @@ export default function AdminPublishPage() {
               </p>
             </CardHeader>
             <CardContent className="space-y-3">
-              {loadingData ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                </div>
-              ) : rows.length === 0 ? (
-                <p className="text-sm text-gray-400 dark:text-gray-500 py-4 text-center">
-                  No active enrollments for this class.
-                </p>
-              ) : (
-                <>
-                  <div className="grid grid-cols-3 gap-2 text-xs"> {/* mobile-layout-ok: counter tiles, a label and a number */}
-                    <div className="rounded-lg border border-gray-200 dark:border-border p-2 text-center">
-                      <div className="text-gray-500 dark:text-gray-400">Students</div>
-                      <div className="font-semibold text-navy-900 dark:text-white">
-                        {summary.total}
+              <SkeletonHandoff
+                loading={loadingData}
+                skeleton={<StageBones tiles={3} />}
+              >
+                {() =>
+                  rows.length === 0 ? (
+                    <p className="text-sm text-gray-400 dark:text-gray-500 py-4 text-center">
+                      No active enrollments for this class.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-3 gap-2 text-xs"> {/* mobile-layout-ok: counter tiles, a label and a number */}
+                        <div className="rounded-lg border border-gray-200 dark:border-border p-2 text-center">
+                          <div className="text-gray-500 dark:text-gray-400">Students</div>
+                          <div className="font-semibold text-navy-900 dark:text-white">
+                            {summary.total}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/20 p-2 text-center">
+                          <div className="text-gray-500 dark:text-gray-400">Finalized</div>
+                          <div className="font-semibold text-green-700 dark:text-green-400">
+                            {summary.finalized}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-gray-200 dark:border-border p-2 text-center">
+                          <div className="text-gray-500 dark:text-gray-400">Pending</div>
+                          <div className="font-semibold text-navy-900 dark:text-white">
+                            {summary.pending}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 flex-wrap">
+                        <Button
+                          onClick={() => askFinalize()}
+                          disabled={busy}
+                          className="bg-navy-900 text-white hover:bg-navy-900/90"
+                          size="sm"
+                        >
+                          <Lock className="h-4 w-4 mr-2" />
+                          Finalize all
+                        </Button>
+                        {selected.size > 0 && (
+                          <Button
+                            onClick={() => askFinalize(Array.from(selected))}
+                            disabled={busy}
+                            variant="outline"
+                            size="sm"
+                          >
+                            <Users className="h-4 w-4 mr-2" />
+                            Finalize selected ({selected.size})
+                          </Button>
+                        )}
+                        {activeSelectedIds.length > 0 && (
+                          <Button
+                            onClick={() => askUnpublishMarksheets(activeSelectedIds)}
+                            disabled={busy}
+                            variant="outline"
+                            size="sm"
+                          >
+                            <LockOpen className="h-4 w-4 mr-2" />
+                            Unpublish selected ({activeSelectedIds.length})
+                          </Button>
+                        )}
                       </div>
                     </div>
-                    <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/20 p-2 text-center">
-                      <div className="text-gray-500 dark:text-gray-400">Finalized</div>
-                      <div className="font-semibold text-green-700 dark:text-green-400">
-                        {summary.finalized}
-                      </div>
-                    </div>
-                    <div className="rounded-lg border border-gray-200 dark:border-border p-2 text-center">
-                      <div className="text-gray-500 dark:text-gray-400">Pending</div>
-                      <div className="font-semibold text-navy-900 dark:text-white">
-                        {summary.pending}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex gap-2 flex-wrap">
-                    <Button
-                      onClick={() => askFinalize()}
-                      disabled={busy}
-                      className="bg-navy-900 text-white hover:bg-navy-900/90"
-                      size="sm"
-                    >
-                      <Lock className="h-4 w-4 mr-2" />
-                      Finalize all
-                    </Button>
-                    {selected.size > 0 && (
-                      <Button
-                        onClick={() => askFinalize(Array.from(selected))}
-                        disabled={busy}
-                        variant="outline"
-                        size="sm"
-                      >
-                        <Users className="h-4 w-4 mr-2" />
-                        Finalize selected ({selected.size})
-                      </Button>
-                    )}
-                    {activeSelectedIds.length > 0 && (
-                      <Button
-                        onClick={() => askUnpublishMarksheets(activeSelectedIds)}
-                        disabled={busy}
-                        variant="outline"
-                        size="sm"
-                      >
-                        <LockOpen className="h-4 w-4 mr-2" />
-                        Unpublish selected ({activeSelectedIds.length})
-                      </Button>
-                    )}
-                  </div>
-                </>
-              )}
+                  )
+                }
+              </SkeletonHandoff>
             </CardContent>
           </Card>
         </div>
@@ -942,71 +950,91 @@ export default function AdminPublishPage() {
             </p>
           </CardHeader>
           <CardContent className="space-y-3">
-            {yearFinalStatus === null ? (
-              <div className="flex items-center justify-center py-6">
-                <Loader2 className="h-5 w-5 animate-spin" />
-              </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-2 gap-2 text-xs"> {/* mobile-layout-ok: counter tiles, a label and a number */}
-                  <div className="rounded-lg border border-gray-200 dark:border-border p-2 text-center">
-                    <div className="text-gray-500 dark:text-gray-400">
-                      Active enrollments
+            <SkeletonHandoff
+              loading={yearFinalStatus === null}
+              skeleton={<StageBones tiles={2} />}
+            >
+              {() =>
+                yearFinalStatus && (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2 text-xs"> {/* mobile-layout-ok: counter tiles, a label and a number */}
+                      <div className="rounded-lg border border-gray-200 dark:border-border p-2 text-center">
+                        <div className="text-gray-500 dark:text-gray-400">
+                          Active enrollments
+                        </div>
+                        <div className="font-semibold text-navy-900 dark:text-white">
+                          {yearFinalStatus.enrolled}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/20 p-2 text-center">
+                        <div className="text-gray-500 dark:text-gray-400">
+                          Year-final finalized
+                        </div>
+                        <div className="font-semibold text-green-700 dark:text-green-400">
+                          {yearFinalStatus.finalized_active}
+                        </div>
+                      </div>
                     </div>
-                    <div className="font-semibold text-navy-900 dark:text-white">
-                      {yearFinalStatus.enrolled}
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        onClick={askFinalizeYear}
+                        disabled={
+                          yearFinalBusy || yearFinalStatus.enrolled === 0
+                        }
+                        className="bg-navy-900 text-white hover:bg-navy-900/90"
+                        size="sm"
+                      >
+                        {yearFinalBusy && (
+                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                        )}
+                        <Lock className="h-4 w-4 mr-2" />
+                        {yearFinalStatus.finalized_active > 0
+                          ? "Re-finalize all"
+                          : "Finalize all"}
+                      </Button>
+                      {yearFinalStatus.finalized_active > 0 && (
+                        <Button
+                          onClick={askUnpublishYear}
+                          disabled={yearFinalBusy}
+                          variant="outline"
+                          size="sm"
+                        >
+                          <LockOpen className="h-4 w-4 mr-2" />
+                          Unpublish all year-final
+                        </Button>
+                      )}
                     </div>
-                  </div>
-                  <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/20 p-2 text-center">
-                    <div className="text-gray-500 dark:text-gray-400">
-                      Year-final finalized
-                    </div>
-                    <div className="font-semibold text-green-700 dark:text-green-400">
-                      {yearFinalStatus.finalized_active}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    onClick={askFinalizeYear}
-                    disabled={
-                      yearFinalBusy || yearFinalStatus.enrolled === 0
-                    }
-                    className="bg-navy-900 text-white hover:bg-navy-900/90"
-                    size="sm"
-                  >
-                    {yearFinalBusy && (
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    {yearFinalStatus.enrolled === 0 && (
+                      <p className="text-xs text-gray-400 dark:text-gray-500">
+                        No active enrollments to finalize.
+                      </p>
                     )}
-                    <Lock className="h-4 w-4 mr-2" />
-                    {yearFinalStatus.finalized_active > 0
-                      ? "Re-finalize all"
-                      : "Finalize all"}
-                  </Button>
-                  {yearFinalStatus.finalized_active > 0 && (
-                    <Button
-                      onClick={askUnpublishYear}
-                      disabled={yearFinalBusy}
-                      variant="outline"
-                      size="sm"
-                    >
-                      <LockOpen className="h-4 w-4 mr-2" />
-                      Unpublish all year-final
-                    </Button>
-                  )}
-                </div>
-                {yearFinalStatus.enrolled === 0 && (
-                  <p className="text-xs text-gray-400 dark:text-gray-500">
-                    No active enrollments to finalize.
-                  </p>
-                )}
-              </>
-            )}
+                  </div>
+                )
+              }
+            </SkeletonHandoff>
           </CardContent>
         </Card>
       )}
 
       <ActionDialog request={request} onChange={setRequest} />
+    </div>
+  );
+}
+
+/** Counters over a row of buttons: what each publishing card holds. */
+function StageBones({ tiles }: { tiles: number }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        {Array.from({ length: tiles }, (_, i) => (
+          <Bone
+            key={i}
+            className={tiles === 1 ? "h-24 flex-1 rounded-lg" : "h-13 flex-1 rounded-lg"}
+          />
+        ))}
+      </div>
+      <Bone className="h-9 w-40 rounded-lg sm:h-7" />
     </div>
   );
 }

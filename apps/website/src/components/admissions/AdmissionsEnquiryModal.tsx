@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Input } from "@nkps/shared/components/ui/input";
 import { Label } from "@nkps/shared/components/ui/label";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 import { Turnstile, useTurnstile } from "@nkps/shared/components/Turnstile";
 import { contactFormSchema, type ContactFormData } from "@nkps/shared/lib/validations";
 
@@ -228,14 +229,16 @@ export function AdmissionsEnquiryModal() {
               <Turnstile {...captcha.widgetProps} action="admissions-enquiry" />
 
               <div className="flex items-center gap-3 pt-1">
-                <button
+                <ProgressButton
                   type="submit"
-                  disabled={isSubmitting || !captcha.ready}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 px-6 py-3 font-semibold text-navy-900 shadow-lg shadow-gold-500/25 transition-all duration-300 hover:brightness-110 disabled:opacity-50"
+                  pending={isSubmitting}
+                  pendingLabel="Sending…"
+                  disabled={!captcha.ready}
+                  className="h-auto sm:h-auto flex-1 gap-2 whitespace-normal rounded-xl border-0 bg-transparent bg-gradient-to-r from-gold-500 to-gold-400 px-6 sm:px-6 py-3 text-base font-semibold text-navy-900 shadow-lg shadow-gold-500/25 duration-300 hover:brightness-110"
                 >
                   <Send className="h-4 w-4" />
-                  {isSubmitting ? "Sending…" : "Send Enquiry"}
-                </button>
+                  Send Enquiry
+                </ProgressButton>
                 <button
                   type="button"
                   onClick={close}

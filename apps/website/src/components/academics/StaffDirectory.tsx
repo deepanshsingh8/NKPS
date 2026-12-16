@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, Users } from "lucide-react";
+import { GlideIndicator } from "@nkps/shared/components/ui/glide-indicator";
 import { SectionHeading } from "@nkps/shared/components/SectionHeading";
 import { STAFF } from "@nkps/shared/lib/constants";
 import { cn } from "@nkps/shared/lib/utils";
@@ -71,9 +72,6 @@ export function StaffDirectory({
 }) {
   const [activeTab, setActiveTab] = useState<TabKey>("management");
   const [search, setSearch] = useState("");
-  const tabRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
-  const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
-
 
   // Use DB data if available, otherwise fall back to constants
   const getStaffForTab = (key: TabKey): Array<{ name: string; subject: string; photo_url?: string | null }> => {
@@ -96,22 +94,6 @@ export function StaffDirectory({
     member.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  // Sliding indicator position
-  useEffect(() => {
-    const el = tabRefs.current.get(activeTab);
-    if (el) {
-      const parent = el.parentElement;
-      if (parent) {
-        const parentRect = parent.getBoundingClientRect();
-        const elRect = el.getBoundingClientRect();
-        setIndicatorStyle({
-          left: elRect.left - parentRect.left,
-          width: elRect.width,
-        });
-      }
-    }
-  }, [activeTab]);
-
   return (
     <section className="section-padding bg-cream-50">
       <div className="page-container">
@@ -122,31 +104,26 @@ export function StaffDirectory({
 
         {/* Premium pill tabs with sliding indicator */}
         <div className="flex justify-center mt-10 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] px-4">
-          <div className="relative inline-flex items-center gap-1 rounded-full bg-white p-1.5 shadow-sm border border-gray-200/80 shrink-0">
-            {/* Sliding indicator */}
-            <motion.div
-              className="absolute top-1.5 bottom-1.5 rounded-full bg-navy-900"
-              animate={{
-                left: indicatorStyle.left,
-                width: indicatorStyle.width,
-              }}
-              transition={{ type: "spring", stiffness: 350, damping: 30 }}
+          <div className="relative isolate inline-flex items-center gap-1 rounded-full bg-white p-1.5 shadow-sm border border-gray-200/80 shrink-0">
+            <GlideIndicator
+              activeKey={activeTab}
+              className="peer rounded-full bg-navy-900"
             />
 
             {tabs.map((tab) => (
               <button
                 key={tab.key}
-                ref={(el) => {
-                  if (el) tabRefs.current.set(tab.key, el);
-                }}
+                data-glide-active={activeTab === tab.key || undefined}
                 onClick={() => {
                   setActiveTab(tab.key);
                   setSearch("");
                 }}
                 className={cn(
-                  "relative z-10 flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs sm:text-sm font-medium transition-colors duration-200",
+                  "flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs sm:text-sm font-medium transition-colors duration-200",
                   activeTab === tab.key
-                    ? "text-white"
+                    ? // Keeps its own background until the glide is placed: the
+                      // server HTML has no glide, and the label is white.
+                      "bg-navy-900 text-white peer-data-ready:bg-transparent"
                     : "text-navy-700 hover:text-navy-900"
                 )}
               >
@@ -167,7 +144,10 @@ export function StaffDirectory({
         </div>
 
         {/* Polished search */}
-        <div className="max-w-md mx-auto mt-8 relative group">
+        <div
+          data-filled={search ? "" : undefined}
+          className="group relative mx-auto mt-8 w-full max-w-md transition-[width] duration-300 ease-glide sm:w-72 sm:focus-within:w-full sm:data-filled:w-full"
+        >
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-gold-500 transition-colors" />
           <input /* mobile-layout-ok: borderless inside its own styled container; sized above */
             type="text"

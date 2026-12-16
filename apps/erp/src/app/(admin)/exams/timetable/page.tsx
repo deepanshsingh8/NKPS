@@ -37,6 +37,8 @@ import {
   type TableColumns,
 } from "@nkps/shared/components/ui/data-table";
 import { TableExportButton } from "@nkps/shared/components/ui/table-export-button";
+import { HoldButton } from "@nkps/shared/components/ui/hold-button";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 import {
   Plus,
   Pencil,
@@ -53,6 +55,7 @@ import {
 } from "@/components/exams/ExamPageHeader";
 import { useExamScope } from "@/components/exams/ExamScope";
 import type { Subject } from "@nkps/shared/types";
+import { TableBones } from "@/components/exams/Bones";
 
 interface ExamSchedule {
   id: string;
@@ -364,117 +367,120 @@ export default function TimetablePage() {
               </p>
             )}
 
-            {loadingSchedules ? (
-              <div className="flex justify-center py-8">
-                <Loader2 className="h-5 w-5 animate-spin" />
-              </div>
-            ) : schedules.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 p-10 text-center">
-                <CalendarClock className="h-8 w-8 mx-auto mb-3 text-gray-400" />
-                <p className="text-sm text-gray-500">
-                  No subjects scheduled yet for this class + exam.
-                </p>
-              </div>
-            ) : (
-              <>
-              <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-                <TableFilterSummary
-                  ctl={table}
-                  total={schedules.length}
-                  shown={table.rows.length}
-                  className="mb-0 mr-auto"
-            />
-                <TableExportButton
-                  ctl={table}
-                  filename="exam-timetable"
-                  title="Exam Timetable"
-                  featureKey="exam_timetable"
+            <SkeletonHandoff
+              loading={loadingSchedules}
+              skeleton={<TableBones columns={5} />}
+            >
+              {() =>
+                schedules.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 p-10 text-center">
+                    <CalendarClock className="h-8 w-8 mx-auto mb-3 text-gray-400" />
+                    <p className="text-sm text-gray-500">
+                      No subjects scheduled yet for this class + exam.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                  <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+                    <TableFilterSummary
+                      ctl={table}
+                      total={schedules.length}
+                      shown={table.rows.length}
+                      className="mb-0 mr-auto"
                 />
-              </div>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <SortFilterHead ctl={table} col="subject" />
-                    <SortFilterHead ctl={table} col="date" className="w-32" />
-                    <SortFilterHead ctl={table} col="time" className="w-36" />
-                    <SortFilterHead ctl={table} col="room" className="w-24" />
-                    <SortFilterHead ctl={table} col="notes" />
-                    <TableHead className="w-20 text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {table.rows.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={6} className="py-10 text-center text-gray-500 dark:text-gray-400">
-                        No slots match the column filters.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  {table.rows.map((s) => {
-                    const subject =
-                      s.subjects ?? subjectNameById.get(s.subject_id);
-                    return (
-                      <TableRow key={s.id}>
-                        <TableCell className="font-medium">
-                          {subject?.name ?? "—"}
-                          {subject?.code && (
-                            <span className="text-xs text-gray-500 ml-1">
-                              ({subject.code})
-                            </span>
-                          )}
-                          {strayIds.has(s.id) && (
-                            <span className="block text-xs font-normal text-amber-700 dark:text-amber-400">
-                              Not a subject of this class
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {new Date(s.exam_date).toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </TableCell>
-                        <TableCell className="tabular-nums text-xs">
-                          {s.start_time && s.end_time
-                            ? `${s.start_time.slice(0, 5)} – ${s.end_time.slice(0, 5)}`
-                            : s.start_time
-                            ? s.start_time.slice(0, 5)
-                            : "—"}
-                        </TableCell>
-                        <TableCell>{s.room ?? "—"}</TableCell>
-                        <TableCell className="text-xs text-gray-500 max-w-[240px] truncate">
-                          {s.notes ?? ""}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openEdit(s)}
-                              aria-label="Edit timetable slot"
-                              className="h-7 w-7 text-blue-600 dark:text-blue-400"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setDeleteTarget(s)}
-                              aria-label="Delete timetable slot"
-                              className="h-7 w-7 text-red-600 dark:text-red-400"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </TableCell>
+                    <TableExportButton
+                      ctl={table}
+                      filename="exam-timetable"
+                      title="Exam Timetable"
+                      featureKey="exam_timetable"
+                    />
+                  </div>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <SortFilterHead ctl={table} col="subject" />
+                        <SortFilterHead ctl={table} col="date" className="w-32" />
+                        <SortFilterHead ctl={table} col="time" className="w-36" />
+                        <SortFilterHead ctl={table} col="room" className="w-24" />
+                        <SortFilterHead ctl={table} col="notes" />
+                        <TableHead className="w-20 text-right">Actions</TableHead>
                       </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-              </>
-            )}
+                    </TableHeader>
+                    <TableBody>
+                      {table.rows.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={6} className="py-10 text-center text-gray-500 dark:text-gray-400">
+                            No slots match the column filters.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {table.rows.map((s) => {
+                        const subject =
+                          s.subjects ?? subjectNameById.get(s.subject_id);
+                        return (
+                          <TableRow key={s.id}>
+                            <TableCell className="font-medium">
+                              {subject?.name ?? "—"}
+                              {subject?.code && (
+                                <span className="text-xs text-gray-500 ml-1">
+                                  ({subject.code})
+                                </span>
+                              )}
+                              {strayIds.has(s.id) && (
+                                <span className="block text-xs font-normal text-amber-700 dark:text-amber-400">
+                                  Not a subject of this class
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {new Date(s.exam_date).toLocaleDateString("en-IN", {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </TableCell>
+                            <TableCell className="tabular-nums text-xs">
+                              {s.start_time && s.end_time
+                                ? `${s.start_time.slice(0, 5)} – ${s.end_time.slice(0, 5)}`
+                                : s.start_time
+                                ? s.start_time.slice(0, 5)
+                                : "—"}
+                            </TableCell>
+                            <TableCell>{s.room ?? "—"}</TableCell>
+                            <TableCell className="text-xs text-gray-500 max-w-[240px] truncate">
+                              {s.notes ?? ""}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex justify-end gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => openEdit(s)}
+                                  aria-label="Edit timetable slot"
+                                  className="h-7 w-7 text-blue-600 dark:text-blue-400"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => setDeleteTarget(s)}
+                                  aria-label="Delete timetable slot"
+                                  className="h-7 w-7 text-red-600 dark:text-red-400"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                  </>
+                )
+              }
+            </SkeletonHandoff>
           </CardContent>
         </Card>
       ) : (
@@ -612,12 +618,9 @@ export default function TimetablePage() {
               >
                 Cancel
               </Button>
-              <Button
-                onClick={confirmDelete}
-                className="bg-red-600 text-white hover:bg-red-700"
-              >
+              <HoldButton onConfirm={confirmDelete}>
                 Delete
-              </Button>
+              </HoldButton>
             </DialogFooter>
           </DialogContent>
         </Dialog>

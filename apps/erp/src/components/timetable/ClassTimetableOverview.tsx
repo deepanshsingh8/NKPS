@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@nkps/shared/lib/supabase/client";
 import { fetchAllRows } from "@nkps/shared/lib/fetch-all-rows";
-import { Input } from "@nkps/shared/components/ui/input";
 import { Button } from "@nkps/shared/components/ui/button";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
+import { CardGridSkeleton } from "@/components/timetable/LoadingSkeletons";
 import { cn, formatClassName } from "@nkps/shared/lib/utils";
 import type { Class, Teacher } from "@nkps/shared/types";
 import {
@@ -12,12 +13,11 @@ import {
   CircleCheck,
   CircleDashed,
   Clock,
-  Loader2,
   FileDown,
-  Search,
-  UserX,
+    UserX,
 } from "lucide-react";
 import { toast } from "sonner";
+import { SearchInput } from "@nkps/shared/components/ui/search-input";
 
 interface OverviewRow {
   class_id: string;
@@ -186,16 +186,13 @@ export function ClassTimetableOverview({ classes, teachers, onOpen, onPrint }: P
   return (
     <div>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search class or class teacher"
-            className="pl-8"
-            aria-label="Search classes"
-          />
-        </div>
+        <SearchInput
+          className="sm:order-last sm:ml-auto sm:shrink-0"
+          placeholder="Search classes…"
+          hint="Search class or class teacher…"
+          value={query}
+          onValueChange={setQuery}
+        />
         <div className="flex flex-wrap gap-1.5">
           {FILTERS.map((f) => (
             <button
@@ -218,11 +215,11 @@ export function ClassTimetableOverview({ classes, teachers, onOpen, onPrint }: P
         </div>
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-        </div>
-      ) : visible.length === 0 ? (
+      <SkeletonHandoff
+        loading={loading}
+        skeleton={<CardGridSkeleton cardClassName="h-28" />}
+      >
+      {() => visible.length === 0 ? (
         <div className="erp-table-container p-10 text-center text-sm text-gray-500 dark:text-gray-400">
           No classes match.
         </div>
@@ -332,6 +329,7 @@ export function ClassTimetableOverview({ classes, teachers, onOpen, onPrint }: P
           })}
         </ul>
       )}
+      </SkeletonHandoff>
     </div>
   );
 }

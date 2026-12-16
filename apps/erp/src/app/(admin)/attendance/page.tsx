@@ -41,12 +41,14 @@ import {
   Users,
   CheckCircle2,
   XCircle,
-  Loader2,
   BarChart3,
 } from "lucide-react";
 import { formatClassName } from "@nkps/shared/lib/utils";
 import { fetchAllRows } from "@nkps/shared/lib/fetch-all-rows";
 import { toast } from "sonner";
+import { PageHandoff } from "@/components/portal/PageHandoff";
+import { AttendanceReportSkeleton, RowsSkeleton } from "@/components/portal/skeletons";
+import { SkeletonHandoff } from "@nkps/shared/components/ui/skeleton-handoff";
 
 
 interface ClassOption {
@@ -321,15 +323,9 @@ export default function AdminAttendancePage() {
 
   const table = useTableControls({ rows: classStats, columns });
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-navy-900 border-t-transparent" />
-      </div>
-    );
-  }
+  if (loading) return <PageHandoff loading skeleton={<AttendanceReportSkeleton />} />;
 
-  return (
+  const content = (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -438,113 +434,113 @@ export default function AdminAttendancePage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {loadingStats ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-gray-400 dark:text-gray-500" />
-            </div>
-          ) : classStats.length === 0 ? (
-            <p className="text-center py-12 text-gray-500 dark:text-gray-400">
-              No classes found.
-            </p>
-          ) : (
-            <>
-            <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-              <TableFilterSummary
-                ctl={table}
-                total={classStats.length}
-                shown={table.rows.length}
-                className="mb-0 mr-auto"
-            />
-              <TableExportButton
-                ctl={table}
-                filename="attendance-summary"
-                title="Attendance Summary"
-                featureKey="attendance"
+          <SkeletonHandoff loading={loadingStats} skeleton={<RowsSkeleton rows={8} />}>
+            {classStats.length === 0 ? (
+              <p className="text-center py-12 text-gray-500 dark:text-gray-400">
+                No classes found.
+              </p>
+            ) : (
+              <>
+              <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+                <TableFilterSummary
+                  ctl={table}
+                  total={classStats.length}
+                  shown={table.rows.length}
+                  className="mb-0 mr-auto"
               />
-            </div>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <SortFilterHead ctl={table} col="class" />
-                  <SortFilterHead ctl={table} col="students" align="center" />
-                  <SortFilterHead ctl={table} col="records" align="center" />
-                  <SortFilterHead ctl={table} col="present" align="center" />
-                  <SortFilterHead ctl={table} col="absent" align="center" />
-                  <SortFilterHead ctl={table} col="late" align="center" />
-                  <SortFilterHead ctl={table} col="percent" align="center" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {table.rows.length === 0 && (
+                <TableExportButton
+                  ctl={table}
+                  filename="attendance-summary"
+                  title="Attendance Summary"
+                  featureKey="attendance"
+                />
+              </div>
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={7} className="py-10 text-center text-gray-500 dark:text-gray-400">
-                      No classes match the column filters.
-                    </TableCell>
+                    <SortFilterHead ctl={table} col="class" />
+                    <SortFilterHead ctl={table} col="students" align="center" />
+                    <SortFilterHead ctl={table} col="records" align="center" />
+                    <SortFilterHead ctl={table} col="present" align="center" />
+                    <SortFilterHead ctl={table} col="absent" align="center" />
+                    <SortFilterHead ctl={table} col="late" align="center" />
+                    <SortFilterHead ctl={table} col="percent" align="center" />
                   </TableRow>
-                )}
-                {table.rows.map((stat) => (
-                  <TableRow key={stat.classId}>
-                    <TableCell className="font-medium">
-                      {stat.className} - {stat.section}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      {stat.totalStudents}
-                    </TableCell>
-                    <TableCell className="text-center text-gray-500 dark:text-gray-400">
-                      {stat.totalRecords}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge className="bg-green-100 dark:bg-green-950/30 text-green-700 dark:text-green-400 text-xs">
-                        {stat.presentCount}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge className="bg-red-100 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs">
-                        {stat.absentCount}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge className="bg-amber-100 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 text-xs">
-                        {stat.lateCount}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <div className="w-16 h-2 bg-gray-100 dark:bg-muted rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${
+                </TableHeader>
+                <TableBody>
+                  {table.rows.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={7} className="py-10 text-center text-gray-500 dark:text-gray-400">
+                        No classes match the column filters.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {table.rows.map((stat) => (
+                    <TableRow key={stat.classId}>
+                      <TableCell className="font-medium">
+                        {stat.className} - {stat.section}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        {stat.totalStudents}
+                      </TableCell>
+                      <TableCell className="text-center text-gray-500 dark:text-gray-400">
+                        {stat.totalRecords}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge className="bg-green-100 dark:bg-green-950/30 text-green-700 dark:text-green-400 text-xs">
+                          {stat.presentCount}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge className="bg-red-100 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs">
+                          {stat.absentCount}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge className="bg-amber-100 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 text-xs">
+                          {stat.lateCount}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <div className="flex items-center justify-center gap-2">
+                          <div className="w-16 h-2 bg-gray-100 dark:bg-muted rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                stat.attendancePercent >= 75
+                                  ? "bg-green-500"
+                                  : stat.attendancePercent >= 50
+                                    ? "bg-amber-500"
+                                    : "bg-red-500"
+                              }`}
+                              style={{
+                                width: `${stat.attendancePercent}%`,
+                              }}
+                            />
+                          </div>
+                          <span
+                            className={`text-sm font-medium ${
                               stat.attendancePercent >= 75
-                                ? "bg-green-500"
+                                ? "text-green-700 dark:text-green-400"
                                 : stat.attendancePercent >= 50
-                                  ? "bg-amber-500"
-                                  : "bg-red-500"
+                                  ? "text-amber-700 dark:text-amber-400"
+                                  : "text-red-700 dark:text-red-400"
                             }`}
-                            style={{
-                              width: `${stat.attendancePercent}%`,
-                            }}
-                          />
+                          >
+                            {stat.attendancePercent}%
+                          </span>
                         </div>
-                        <span
-                          className={`text-sm font-medium ${
-                            stat.attendancePercent >= 75
-                              ? "text-green-700 dark:text-green-400"
-                              : stat.attendancePercent >= 50
-                                ? "text-amber-700 dark:text-amber-400"
-                                : "text-red-700 dark:text-red-400"
-                          }`}
-                        >
-                          {stat.attendancePercent}%
-                        </span>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            </>
-          )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              </>
+            )}
+          </SkeletonHandoff>
         </CardContent>
       </Card>
     </div>
   );
+
+  return <PageHandoff skeleton={<AttendanceReportSkeleton />}>{content}</PageHandoff>;
 }

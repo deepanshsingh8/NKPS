@@ -6,11 +6,13 @@ import {
   Card,
   CardContent,
 } from "@nkps/shared/components/ui/card";
-import { Button } from "@nkps/shared/components/ui/button";
 import { Badge } from "@nkps/shared/components/ui/badge";
-import { Download, Loader2, IdCard, CalendarClock, AlertTriangle } from "lucide-react";
+import { Download, IdCard, CalendarClock, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { saveResponse } from "@nkps/shared/lib/table-export";
+import { PageHandoff } from "@/components/portal/PageHandoff";
+import { AdmitCardsSkeleton } from "@/components/portal/skeletons";
+import { ProgressButton } from "@nkps/shared/components/ui/progress-button";
 
 interface DuesInfo {
   total: number;
@@ -178,15 +180,9 @@ export default function StudentAdmitCardsPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
-  }
+  if (loading) return <PageHandoff loading skeleton={<AdmitCardsSkeleton />} />;
 
-  return (
+  const content = (
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-bold text-navy-900 dark:text-white">
@@ -261,23 +257,17 @@ export default function StudentAdmitCardsPage() {
                   </div>
                   <IdCard className="h-5 w-5 text-gray-300 dark:text-gray-600 shrink-0" />
                 </div>
-                <Button
+                <ProgressButton
                   onClick={() => download(e.id, e.name)}
-                  disabled={downloading === e.id || Boolean(dues?.hasOutstanding)}
+                  pending={downloading === e.id}
+                  pendingLabel="Preparing…"
+                  disabled={Boolean(dues?.hasOutstanding)}
                   className="w-full bg-navy-900 text-white hover:bg-navy-900/90"
                   size="sm"
                 >
-                  {downloading === e.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  ) : (
-                    <Download className="h-4 w-4 mr-2" />
-                  )}
-                  {dues?.hasOutstanding
-                    ? "Locked — dues pending"
-                    : downloading === e.id
-                      ? "Preparing…"
-                      : "Download Admit Card"}
-                </Button>
+                  <Download className="h-4 w-4 mr-2" />
+                  {dues?.hasOutstanding ? "Locked — dues pending" : "Download Admit Card"}
+                </ProgressButton>
               </CardContent>
             </Card>
           ))}
@@ -285,4 +275,6 @@ export default function StudentAdmitCardsPage() {
       )}
     </div>
   );
+
+  return <PageHandoff skeleton={<AdmitCardsSkeleton />}>{content}</PageHandoff>;
 }
